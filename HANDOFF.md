@@ -1,13 +1,13 @@
 # HANDOFF（双工具交接状态）
 
-- 更新时间：2026-11-17
-- 最后操作：opencode
+- 更新时间：2026-12-01
+- 最后操作：opencode（第二层 P2）
 - 分支：main
-- 当前 HEAD：`f113cd4`（第三层 P1 刷怪；其下 `29c3ae1` 第三层 M3、`f4f1a1c`/`c28e151` 第二层音频 P1、`9545029` 第三层美术）
+- 当前 HEAD：`f113cd4`（第三层 P1 刷怪）+ 本次第二层 P2（污染链，哈希待回填）
 - 已推送 origin/main：见 `git status`（2026-11-17 实测 `git -c http.proxy= -c https.proxy= push` 成功）
 - 工作区：`tests/shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
-- **分工提醒**：第一层已完工；第二层（6~10F）由另一窗口负责；**本窗口只管第三层（地狱 11~15F）**。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
+- **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
 
 ## 最简用法（推荐）
 
@@ -26,7 +26,8 @@
 
 - **P0 世界层骨架**（`world` / 6~10F / 存档 v4 / 世界分页选层）—— 已提交 `699f6ce`
 - **P1 区域制大地图 + 13 房型**（2×2 四区 / 32 房 / 区间门 / 每层 2 间安全屋）—— 已提交 `c25148a`
-- **下一步 P2 污染链**：HUD 污染条、画面黑白（`saturation = 1 - 污染/100`）、敌人强化 `1 + 0.4×污染/100` 与抓人圈 `1 + 0.2×污染/100`、四档症状（25 错视 / 50 幻听 / 75 篡改 / 100 同化）
+- **P2 污染链**（已完成，见下方「本轮已完成」）：HUD 紫条、全屏降饱和、敌人强化、四档症状
+- **下一步 P3**：学习值 50% 硬卡 + 钥匙、楼梯门禁、难度三项叠加、4 种降难度道具
 - P3 学习值 50% 硬卡 + 钥匙、难度三项叠加 → P4 伪人（`student.gd` 的 corrupt / gaze / 模仿 / 同步）→ P5 三角头 → P6 背包 / 旧笔记本 / 常驻小地图 → P7 安全屋 AI 排除、被抓 4 特效、铺层
 
 设计与音频规格：`C:\Users\43590\.opencode\plan\第二层世界_设计文档.md`（v2.0）/ `第二层世界_音频规格.md`；两个 AI 的文件分工见 `协作_分文件方案.md`。
@@ -43,6 +44,15 @@
 
 ## 本轮已完成
 
+- **第二层 P2：污染链（2026-12-01，opencode，哈希待回填）**：
+  - `game_state.gd`：`CONTAM_TIERS [25,50,75,100]` / `CONTAM_TIER_NAMES 清醒/错视/幻听/篡改/同化`、`contamination_tier()` / `contamination_tier_name()`；`enemy_buff() = 1 + 0.4×污染/100`、`catch_buff() = 1 + 0.2×污染/100`，`world != 2` 恒 1.0（第一/三层零改动）。
+  - `hud.gd`：空虚条下方 9px 紫色污染条 + 档位文字，仅第二层、非教学显示；五档换色。
+  - `main.gd` + 新 `shaders/contam_desat.gdshader`：CanvasLayer 6 全屏 ColorRect 采样 `hint_screen_texture`，`saturation = 1 - 污染/100`，≥50 起最高 14% 紫调；低于 HUD 10，界面不被染。
+  - 污染来源：答对 −2 / 答错 +6 / 刑房 +2 每秒 / 祭坛 +3 每秒 / 被抓 +18；跨档 toast + 紫闪，满 100 「同化」演出（不硬失败）。
+  - `student.gd` / `tyrant.gd`：基础速度/追击/视野/听觉乘 `enemy_buff()`、抓人圈乘 `catch_buff()`；污染档位变化时重算（临时增益会补回）。
+  - 四档症状：≥25 小地图每 8s 刷 2~4 个假敌标记（本区域、安全屋关闭）；≥75 答题错误项紫闪 0.4s；≥50 幻听沿用音频窗口。
+  - 新探针 `tests/_contam_probe.tscn`（全绿）+ `tests/_contam_shot.tscn`（`shot_contam_60/100/quiz.png`）。
+  - 验证：四套回归全绿 + `_dungeon_probe` / `_world_probe` / `_fx_probe` / `_d_probe` / `_contam_probe` 全绿；截图目视 60% 半黑白 + 紫条、100% 全灰而 HUD 彩色、错项紫闪。
 - **第三层 P1 刷怪：11~15F 纯怪物名单 + 楼层缩放全局封顶（2026-11-17，opencode，`f113cd4`）**：
   - `main.gd`：新增 `HELL_PATROL`（11→15F = 12/13/14/15/16，设计 §9）与 `HELL_ROLES`（设计 §7 主力/客串递进；**值是二层已有怪物角色的临时替身**，美术轮只换这张表）。`_spawn_students()` 加 `world >= 3` 分支直接走 `_spawn_bodies(_hell_roles())`，绕开 `clampi(level,1,5)`、**一个人都不刷**；刷怪循环抽成 `_spawn_bodies(roles)` 与 1~10F 共用。`_spawn_mimics()` 按层收口：13F 1 只 / 15F 2 只（11/12F 无）。
   - `student.gd`：`LEVEL_SPEED_CAP := 1.50` / `LEVEL_VISION_CAP := 1.60` **全局封顶（用户拍板连二层一起修）**——原公式 15F 速度 1.70 / 视野 2.12，骷髅追击 262 > 玩家冲刺 260；封顶后 15F 追击 231。1~5F 不受影响，二层仅 9F/10F 视野 1.72/1.80 → 1.60，速度曲线不变。
@@ -299,8 +309,8 @@
 
 **B. 第二层（地牢 6~10F，另一窗口）**
 
-1. **第二层 P2 污染链（下一轮优先）**：①HUD 污染条（0~100，四档刻度）；②画面黑白（`saturation = 1 - 污染/100`，落在 `world_modulate` 或后处理）；③敌人强化 `1 + 0.4×污染/100`、抓人圈 `1 + 0.2×污染/100`（在 `student.gd` / `tyrant.gd` 重算基础数值处乘）；④四档症状 25 错视 / 50 幻听 / 75 篡改 / 100 同化（假小地图标记、幻听音效、地图篡改、同化演出）。**满 100 不硬失败**。
-2. **第二层 P3**：学习值 50% 硬卡 + 钥匙生成（`STUDY_GATE_RATIO` 已在 `game_state.gd` 备好）、楼梯门禁、难度三项叠加（档位上移 / 每题限时 / 单题收益），以及 4 种降难度道具。
+1. ~~**第二层 P2 污染链**~~ **已完成（2026-12-01，见「本轮已完成」）**：HUD 紫条、全屏降饱和、敌人倍率、四档症状、`_contam_probe` / `_contam_shot`。
+2. **第二层 P3（下一轮优先）**：学习值 50% 硬卡 + 钥匙生成（`STUDY_GATE_RATIO` 已在 `game_state.gd` 备好）、楼梯门禁、难度三项叠加（档位上移 / 每题限时 / 单题收益），以及 4 种降难度道具。
 3. **第二层 P4~P7**：伪人（`student.gd` 的 corrupt / gaze / 模仿 / 同步）→ 三角头（听觉锁定 + 慢速追击）→ 背包（1 特殊 + 2 普通，上限 2+4）/ 旧笔记本（15s/层、电池 +5s、打开暂停、污染篡改地图）/ 常驻小地图（只显示当前区域）→ 安全屋 AI 排除、被抓 4 特效、6~10F 铺层。
 4. **音频：下一步 P2 素材**（骨架 + P0 + P1 四首已落地，见 `c28e151`）：污染跨档 4 个音效、区域切换 `zone_shift`、拾取三连、笔记本开合、安全屋循环、`dungeon_clear` / `dungeon_gameover`（曲库仅剩这 7 条 missing）。三角头节点做出来之后把 `play_blade_drag()` 接到它移动逻辑上，并把 `caught_kind_for()` 的名字兜底换成真类型。
 5. **音频窗口对接点**（已写进 `协作_分文件方案.md`）：P0 之后 `play_caught(kind, by)` / `duck_music()` / `play_blade_drag(pos)` 已是真实 API；`set_world / set_contamination / set_zone` 这一层仍按 `has_method()` 保护。`GameState.in_safe_room` 每帧可读。
@@ -360,6 +370,8 @@ $G = "E:\computerProgram2\tools\godot-4.7.2\Godot_v4.7.2-stable_win64.exe"
 & $G --headless --path . --quit-after 90000 res://tests/_big_probe.tscn       # BIG_PROBE seeds=8 failures=0（家具落位）
 & $G --headless --path . --quit-after 60000 res://tests/_world_probe.tscn      # WORLD_PROBE: ALL PASSED（世界层 / 6~10F / 存档 v4）
 & $G --headless --path . --quit-after 180000 res://tests/_dungeon_probe.tscn   # DUNGEON_PROBE: ALL PASSED（6~10F 区域制布局 / 安全屋 / 导航连通）
+& $G --headless --path . --quit-after 120000 res://tests/_contam_probe.tscn    # CONTAM_PROBE: ALL PASSED（污染档位/倍率/来源/HUD/黑白/假标记/篡改）
+& $G --path . res://tests/_contam_shot.tscn                                    # shot_contam_60 / _100 / _quiz（不要 headless）
 & $G --headless --path . --quit-after 25000 res://tests/_dungeon_audio_probe.tscn  # DUNGEON_AUDIO_PROBE: ALL PASSED（第二层音频：总线/路由/污染/状态机/回退/duck/幻听/素材）
 & $G --path . --resolution 1280x720 res://tests/screenshot.tscn               # 重拍 shot_*.png
 & $G --path . res://tests/_dungeon_shot.tscn                                   # shot_dungeon_play / _map / shot_level_select_w1|w2（不要 headless）

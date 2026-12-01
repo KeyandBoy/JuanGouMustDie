@@ -237,6 +237,35 @@ static func world_title(p_level: int) -> String:
 func contamination_ratio() -> float:
 	return contamination / 100.0
 
+## 四档症状阈值（设计 §4.3）：≥25 错视 / ≥50 幻听 / ≥75 篡改 / =100 同化。
+const CONTAM_TIERS := [25.0, 50.0, 75.0, 100.0]
+## 档位名（下标 = contamination_tier()，0 = 没症状）。
+const CONTAM_TIER_NAMES := ["清醒", "错视", "幻听", "篡改", "同化"]
+
+## 当前污染档位 0~4。只有第二层（world == 2）会涨，第一层恒 0。
+func contamination_tier() -> int:
+	var t := 0
+	for i in CONTAM_TIERS.size():
+		if contamination >= float(CONTAM_TIERS[i]):
+			t = i + 1
+	return t
+
+## 档位名，HUD 与 toast 用。
+func contamination_tier_name() -> String:
+	return String(CONTAM_TIER_NAMES[contamination_tier()])
+
+## 敌人强化（速度/视野/听觉）：1 + 0.4 × 污染/100，设计 §4.5。第一层恒 1.0。
+func enemy_buff() -> float:
+	if world != 2:
+		return 1.0
+	return 1.0 + 0.4 * contamination_ratio()
+
+## 抓人圈强化：1 + 0.2 × 污染/100，设计 §4.5。第一层恒 1.0。
+func catch_buff() -> float:
+	if world != 2:
+		return 1.0
+	return 1.0 + 0.2 * contamination_ratio()
+
 ## 空虚每秒衰减：第一层恒定 1.0；第二层被污染驱动（0.4 → 2.0）；
 ## 第三层按楼层走设计 §9 的基线（11F 1.28 → 15F 1.76）——污染条已取消，
 ## 衰减不再读 contamination。

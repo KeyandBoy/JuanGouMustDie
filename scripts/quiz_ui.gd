@@ -123,6 +123,11 @@ func open(question: Dictionary) -> void:
 			if wrong >= 0:
 				buttons[wrong].disabled = true
 				buttons[wrong].text += "（已排除）"
+		# 篡改档（污染 ≥75）：把一个错误选项闪 0.4 秒，骗你往错的方向选
+		if GameState.world == 2 and not GameState.tutorial_active and GameState.contamination_tier() >= 3:
+			var tamper_wrong := _first_wrong_index(options, String(question.get("answer", "")))
+			if tamper_wrong >= 0 and tamper_wrong < buttons.size():
+				_flash_option(buttons[tamper_wrong])
 		_refresh_hint_button()
 	else:
 		fill_edit.visible = true
@@ -145,6 +150,19 @@ func _first_wrong_index(options: Array, answer: String) -> int:
 		if not is_ans and String(options[i]) != answer:
 			return i
 	return -1
+
+## 篡改档（污染 ≥75）的视觉症状：错误选项亮 0.4 秒再恢复。
+func _flash_option(btn: Button) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	btn.add_theme_color_override("font_color", Color(0.94, 0.62, 1.0))
+	btn.modulate = Color(1.30, 1.05, 1.35)
+	var tw := create_tween()
+	tw.tween_interval(0.4)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(btn):
+			btn.modulate = Color.WHITE
+			btn.remove_theme_color_override("font_color"))
 
 
 ## G11：消耗 1 个提示符，排除一个还没被排除的错误选项。

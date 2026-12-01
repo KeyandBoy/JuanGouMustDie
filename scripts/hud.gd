@@ -5,6 +5,9 @@ signal skip_pressed
 var study_bar: ProgressBar
 var study_label: Label
 var emptiness_bar: ProgressBar
+## 认知污染条：只有第二层（world == 2）显示，紫色细条 + 档位文字。
+var contamination_bar: ProgressBar
+var contamination_label: Label
 var dash_bar: ProgressBar
 var floor_label: Label
 var phase_label: Label
@@ -52,6 +55,22 @@ var _slot_items: Array[String] = []
 var _fly_count := 0
 const NUM_POOL_SIZE := 18
 const SANITY_WARN := 35.0
+## 污染条的五档配色（下标 = GameState.contamination_tier()：清醒/错视/幻听/篡改/同化）
+const CONTAM_LABEL_COLORS := [
+	Color(0.58, 0.60, 0.54),
+	Color(0.62, 0.52, 0.74),
+	Color(0.50, 0.40, 0.58),
+	Color(0.66, 0.40, 0.88),
+	Color(0.88, 0.78, 1.0),
+]
+const CONTAM_FILL_COLORS := [
+	Color(0.42, 0.36, 0.46),
+	Color(0.48, 0.40, 0.58),
+	Color(0.56, 0.42, 0.72),
+	Color(0.64, 0.40, 0.86),
+	Color(0.80, 0.68, 0.96),
+]
+var _contam_tier_shown := -1
 
 func _ready() -> void:
 	layer = 10
@@ -174,6 +193,25 @@ func _ready() -> void:
 	emptiness_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_RED))
 	vbox.add_child(emptiness_bar)
 
+	# 认知污染（紫）——设计 §4：0~100 细条，显示在空虚条下方；只有第二层显示
+	contamination_label = Label.new()
+	contamination_label.add_theme_font_size_override("font_size", 12)
+	contamination_label.add_theme_color_override("font_color", UiTheme.COL_PURPLE)
+	contamination_label.text = "污染 0 · 清醒"
+	vbox.add_child(contamination_label)
+
+	contamination_bar = ProgressBar.new()
+	contamination_bar.min_value = 0
+	contamination_bar.max_value = 100
+	contamination_bar.custom_minimum_size = Vector2(238, 9)
+	contamination_bar.show_percentage = false
+	contamination_bar.add_theme_stylebox_override("background", _bar_bg())
+	contamination_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_PURPLE))
+	vbox.add_child(contamination_bar)
+	# 第一层默认藏起来（_refresh_contamination 会按 world 决定显隐）
+	contamination_label.visible = false
+	contamination_bar.visible = false
+
 	# 闪避（青）——辅助信息，压成细条
 	dash_bar = ProgressBar.new()
 	dash_bar.min_value = 0
@@ -292,13 +330,17 @@ func _ready() -> void:
 	_refresh_stars()
 	_refresh_warnings(GameState.warnings)
 	_refresh_hot(GameState.hot_level())
+	_refresh_contamination(GameState.contamination)
 	emptiness_bar.value = GameState.emptiness
 	dash_bar.max_value = GameState.dash_max_value()
 	dash_bar.value = GameState.dash_energy
 
 	GameState.study_changed.connect(func(_v): _refresh_study())
 	GameState.study_goal_changed.connect(func(_v): _refresh_study())
-	GameState.level_changed.connect(func(_v): _refresh_floor())
+	GameState.level_changed.connect(func(_v):
+		_refresh_floor()
+		_refresh_contamination(GameState.contamination))
+	GameState.contamination_changed.connect(_refresh_contamination)
 	GameState.emptiness_changed.connect(func(v): emptiness_bar.value = v)
 	GameState.warnings_changed.connect(_refresh_warnings)
 	GameState.dash_changed.connect(func(v):
@@ -480,6 +522,24 @@ func _refresh_study() -> void:
 
 func _refresh_floor() -> void:
 	floor_label.text = "教学" if tutorial_mode else "%dF" % GameState.level
+
+## 污染条：只有第二层显示（第一层/第三层都不画）。档位 0~4 换色 + 换字。
+func _refresh_contamination(v: float) -> void:
+	if contamination_bar == null or contamination_label == null:
+		return
+	var show_bar: bool = GameState.world == 2 and not tutorial_mode and not GameState.tutorial_active
+	contamination_bar.visible = show_bar
+	contamination_label.visible = show_bar
+	if not show_bar:
+		return
+	contamination_bar.value = clampf(v, 0.0, 100.0)
+	var tier: int = GameState.contamination_tier()
+	contamination_label.text = "污染 %d · %s" % [int(round(v)), GameState.contamination_tier_name()]
+	var k: int = clampi(tier, 0, CONTAM_LABEL_COLORS.size() - 1)
+	if k != _contam_tier_shown:
+		_contam_tier_shown = k
+		contamination_label.add_theme_color_override("font_color", CONTAM_LABEL_COLORS[k])
+		contamination_bar.add_theme_stylebox_override("fill", _fill(CONTAM_FILL_COLORS[k]))
 
 func _refresh_stars() -> void:
 	var target := float(tutorial_stars if tutorial_mode else GameState.stars)

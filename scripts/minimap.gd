@@ -2,10 +2,15 @@ extends Control
 
 const SIZE := Vector2(184.0, 126.0)
 const PAD := 6.0
+## ≥25 污染（错视档）后，小地图每 8 秒换一批假敌标记（设计 §4.3）
+const FAKE_INTERVAL := 8.0
+const FAKE_TTL := 5.0
 
 var map
 var player
 var _discovered := {}
+var _fake_blips: Array[Dictionary] = []
+var _fake_timer := 0.0
 
 func _ready() -> void:
 	custom_minimum_size = SIZE
@@ -18,7 +23,7 @@ func setup(p_map: Node2D, p_player: Node2D) -> void:
 func reset_discovered() -> void:
 	_discovered.clear()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if map == null or player == null:
 		return
 	# 已发现的储物箱 / 掉落道具 / 高效答题点
@@ -37,7 +42,46 @@ func _process(_delta: float) -> void:
 		var pos: Vector2 = d["pos"]
 		if player.position.distance_to(pos) <= 90.0:
 			_discovered[pos] = true
+	_update_fake_blips(delta)
 	queue_redraw()
+
+## 错视档（污染 ≥25）：在本区域内每 8 秒刷 2~4 个假敌标记。
+## 安全屋里不出（那里是唯一能确定安全的地方）。
+func _update_fake_blips(delta: float) -> void:
+	for b in _fake_blips:
+		b["ttl"] = float(b["ttl"]) - delta
+	var alive: Array[Dictionary] = []
+	for b in _fake_blips:
+		if float(b["ttl"]) > 0.0:
+			alive.append(b)
+	_fake_blips = alive
+	var active: bool = GameState.world == 2 and not GameState.tutorial_active \
+		and GameState.contamination_tier() >= 1 and not GameState.in_safe_room
+	if not active:
+		_fake_timer = 0.0
+		_fake_blips.clear()
+		return
+	if _fake_timer > 0.0:
+		_fake_timer -= delta
+		return
+	_fake_timer = FAKE_INTERVAL
+	_spawn_fake_blips()
+
+func _spawn_fake_blips() -> void:
+	if map == null or player == null:
+		return
+	_fake_blips.clear()
+	var zi: int = map.zone_index_at(player.position)
+	var zr: Rect2 = map.content_rect()
+	if zi >= 0 and zi < map.zone_rects.size():
+		zr = map.zone_rects[zi]
+	if zr.size.x < 48.0 or zr.size.y < 48.0:
+		return
+	for i in randi_range(2, 4):
+		var p := Vector2(
+			randf_range(zr.position.x + 20.0, zr.end.x - 20.0),
+			randf_range(zr.position.y + 20.0, zr.end.y - 20.0))
+		_fake_blips.append({"pos": p, "ttl": FAKE_TTL})
 
 func _draw() -> void:
 	if map == null or player == null:
@@ -125,6 +169,13 @@ func _draw() -> void:
 	for dpos in _discovered.keys():
 		var hp: Vector2 = off + (Vector2(dpos) - content.position) * sc
 		draw_rect(Rect2(hp - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(0.98, 0.82, 0.25))
+
+	# 错视：假敌标记（先画，玩家始终压在最上面）
+	for b in _fake_blips:
+		var bp: Vector2 = off + (Vector2(b["pos"]) - content.position) * sc
+		var alpha: float = clampf(float(b["ttl"]) / FAKE_TTL, 0.0, 1.0)
+		draw_circle(bp, 4.2, Color(0.95, 0.16, 0.18, alpha * 0.30))
+		draw_circle(bp, 2.4, Color(0.95, 0.24, 0.26, alpha * 0.95))
 
 	# 玩家：位置 + 朝向
 	var p: Vector2 = off + (player.position - content.position) * sc

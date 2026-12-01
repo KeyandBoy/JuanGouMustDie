@@ -151,6 +151,8 @@ var can_see := false
 var think_timer := 0.0
 var level_speed_mult := 1.0
 var level_vision_mult := 1.0
+## 上次结算污染强化时的档位；档位一变就重算（设计 §4.5：污染越高敌人越快越警觉）
+var _contam_tier_seen := 0
 const THINK_INTERVAL := 0.3
 
 func _ready() -> void:
@@ -246,6 +248,7 @@ func setup(p_map: Node2D, p_player: Node2D) -> void:
 	map = p_map
 	player = p_player
 	last_seen = position
+	_contam_tier_seen = GameState.contamination_tier()
 	_apply_level_scale()
 
 ## F8：按楼层缩放感知与移速（教学关不缩放），并按 LEVEL_*_CAP 封顶。
@@ -262,12 +265,14 @@ func _apply_level_scale() -> void:
 ## 把速度/视野/听觉/视锥/抓人圈重置成「楼层基准 × 角色差异」。
 ## 角色差异必须每次都重新乘，不能只在出生时算一次（临时增益到期会覆盖回去）。
 func _reset_base_stats() -> void:
-	vision_range = 160.0 * level_vision_mult
+	# 污染强化：第一层/第三层 enemy_buff() 恒 1.0，只有第二层会涨
+	var buff: float = GameState.enemy_buff()
+	vision_range = 160.0 * level_vision_mult * buff
 	vision_angle = 60.0
-	hear_range = 260.0
-	base_catch_radius = 30.0
-	speed = 80.0 * level_speed_mult
-	chase_speed = 140.0 * level_speed_mult
+	hear_range = 260.0 * buff
+	base_catch_radius = 30.0 * GameState.catch_buff()
+	speed = 80.0 * level_speed_mult * buff
+	chase_speed = 140.0 * level_speed_mult * buff
 	var st := _role_stats()
 	if not st.is_empty():
 		_apply_role_stats(st)
@@ -281,7 +286,22 @@ func _apply_role_stats(st: Dictionary) -> void:
 	hear_range *= float(st.get("hear", 1.0))
 	catch_radius = base_catch_radius * float(st.get("catch", 1.0))
 
+## 污染档位变化时重算基础数值；临时增益要按同样倍率补回去，不能因为刷新被抹掉。
+func _refresh_contam_buff_if_needed() -> void:
+	var tier: int = GameState.contamination_tier()
+	if tier == _contam_tier_seen:
+		return
+	_contam_tier_seen = tier
+	_reset_base_stats()
+	if temp_buff > 0.0:
+		var m := 1.0 + temp_buff
+		speed *= m
+		chase_speed *= m
+		vision_range *= m
+		hear_range *= m
+
 func _physics_process(delta: float) -> void:
+	_refresh_contam_buff_if_needed()
 	if stun_timer > 0.0:
 		stun_timer -= delta
 		velocity = Vector2.ZERO

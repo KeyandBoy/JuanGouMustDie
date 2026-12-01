@@ -3,6 +3,7 @@ extends Node2D
 ## 层号唯一来源。改层号只改这里，别再写魔法数字。
 ## 10 HUD / 20 答题 / 32 抓获特效 / 40~43 弹窗栈/ 44 转场黑幕 / 48 暴君过场 / 60 开场动画
 const L_HUD := 10
+const L_CONTAM := 6
 const L_QUIZ := 20
 const L_FX := 32
 const L_MODAL := 40
@@ -122,6 +123,17 @@ var tyrant: Node2D = null
 var tyrant_spawned := false
 var breath
 const BreathScript := preload("res://scripts/breath.gd")
+const CONTAM_DESAT_SHADER := preload("res://shaders/contam_desat.gdshader")
+## 污染来源（设计 §4.2）：答对 −2 / 答错 +6 / 刑房 +2 每秒 / 祭坛 +3 每秒 / 被抓 +18。
+const CONTAM_ANSWER_RIGHT := 2.0
+const CONTAM_ANSWER_WRONG := 6.0
+const CONTAM_CAUGHT := 18.0
+const CONTAM_ROOM_RATE := {"torture": 2.0, "altar": 3.0}
+var contam_layer: CanvasLayer
+var contam_rect: ColorRect
+var contam_mat: ShaderMaterial
+var _contam_tier_shown := 0
+var _contam_unison_shown := false
 var clear_started := false
 var transitioning := false
 var cutscene_active := false
@@ -287,6 +299,22 @@ func _build_world() -> void:
 	screen_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_fade.visible = false
 	fade_layer.add_child(screen_fade)
+
+	# 第二层认知污染：全屏降饱和（CanvasLayer 6，压过雾层 4/5、位于 HUD 10 之下）
+	contam_layer = CanvasLayer.new()
+	contam_layer.layer = L_CONTAM
+	add_child(contam_layer)
+	contam_rect = ColorRect.new()
+	contam_rect.color = Color.WHITE
+	contam_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	contam_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contam_mat = ShaderMaterial.new()
+	contam_mat.shader = CONTAM_DESAT_SHADER
+	contam_mat.set_shader_parameter("saturation", 1.0)
+	contam_mat.set_shader_parameter("tint_amount", 0.0)
+	contam_rect.material = contam_mat
+	contam_rect.visible = false
+	contam_layer.add_child(contam_rect)
 
 	_spawn_students()
 	_spawn_desks()
@@ -545,6 +573,10 @@ func _setup_level(p_spawn_random := false) -> void:
 	_last_dark = false
 	_apply_lighting_visibility()
 	_last_dark = GameState.dark_vision
+	# 进层/读档时不补播旧档位的提示，只记住当前档位
+	_contam_tier_shown = GameState.contamination_tier() if GameState.world == 2 and not GameState.tutorial_active else 0
+	_contam_unison_shown = _contam_tier_shown >= 4
+	_update_contam_visual()
 	_footstep_accum = 0.0
 	_footstep_last = Vector2.INF
 	emptiness_timer = 0.0
@@ -967,6 +999,7 @@ func _on_item_full(item_id: String) -> void:
 	hud.toast("背包已满，无法拾取 %s" % String(def.get("name", item_id)))
 
 func _process(delta: float) -> void:
+	_update_contamination(delta)
 	_update_lights(delta)
 	_update_blackout(delta)
 	_update_breath()
@@ -1045,6 +1078,69 @@ func _process(delta: float) -> void:
 		_on_level_cleared()
 		return
 	_update_prompt()
+
+## 认知污染：来源结算 + 全屏降饱和 + 跨档提示。
+## 视觉层每帧刷新；来源只在「探索中 + 不在安全屋」时结算（安全屋抵消污染）。
+func _update_contamination(delta: float) -> void:
+	if map == null or player == null or not is_instance_valid(player):
+		return
+	if not GameState.tutorial_active and GameState.world == 2:
+		if GameState.run_state == GameState.RunState.EXPLORING and not transitioning \
+				and not cutscene_active and not GameState.in_safe_room:
+			var ri: int = map.room_index_at(player.position)
+			if ri >= 0 and ri < map.room_types.size():
+				var rate: float = float(CONTAM_ROOM_RATE.get(String(map.room_types[ri]), 0.0))
+				if rate > 0.0:
+					GameState.damage_contamination(rate * delta)
+	_update_contam_visual()
+
+## 设计 §4.3：污染 0~100 → 饱和度 1~0；≥50 起叠一点紫色，避免纯灰像显示器坏了。
+func _update_contam_visual() -> void:
+	if contam_rect == null or not is_instance_valid(contam_rect):
+		return
+	var active: bool = GameState.world == 2 and not GameState.tutorial_active
+	var ratio: float = clampf(GameState.contamination_ratio(), 0.0, 1.0)
+	if not active or ratio <= 0.001:
+		contam_rect.visible = false
+	else:
+		contam_rect.visible = true
+		contam_mat.set_shader_parameter("saturation", clampf(1.0 - ratio, 0.0, 1.0))
+		contam_mat.set_shader_parameter("tint_amount", smoothstep(0.5, 1.0, ratio))
+	var tier: int = GameState.contamination_tier() if active else 0
+	if tier != _contam_tier_shown:
+		var rising: bool = tier > _contam_tier_shown
+		_contam_tier_shown = tier
+		if rising:
+			_announce_contam_tier(tier)
+	if tier >= 4:
+		if not _contam_unison_shown:
+			_contam_unison_shown = true
+			_on_contam_unison()
+	else:
+		_contam_unison_shown = false
+
+## 跨过 25/50/75 时的一次性提示（75 的篡改症状由 quiz_ui 自己表现）。
+func _announce_contam_tier(tier: int) -> void:
+	var lines := [
+		"",
+		"污染加深：错视——小地图上的敌人标记开始骗你。",
+		"污染加深：幻听——背景里有人在叫你，别回头。",
+		"污染加深：篡改——答题时错误选项会闪一下。",
+		"",
+	]
+	var k: int = clampi(tier, 0, lines.size() - 1)
+	if k <= 0 or k >= 4:
+		return
+	if hud != null:
+		hud.toast(String(lines[k]))
+	Fx.flash(self, Color(0.62, 0.44, 0.86), 0.18, 0.45)
+
+## 污染满 100：一次性的「同化」演出（不硬失败，只是画面/敌人到顶）。
+func _on_contam_unison() -> void:
+	if hud != null:
+		hud.toast("污染满溢：同化——你已习惯这里的声音。")
+	Fx.flash(self, Color(0.78, 0.60, 1.0), 0.30, 0.60)
+	Fx.shake(self, 2)
 
 func _update_answer_efficiency() -> void:
 	if not studying:
@@ -1334,6 +1430,8 @@ func _on_answered(correct: bool) -> void:
 	if correct:
 		# 反馈层：色闪 + 飘字（连对倍率由 GameState.hot_multiplier 结算，这里只负责让人看见）
 		Fx.flash(self, Color(0.55, 0.95, 0.66), 0.10, 0.26)
+		if GameState.world == 2 and not GameState.tutorial_active:
+			GameState.restore_contamination(CONTAM_ANSWER_RIGHT)
 		var gain: float = maxf(0.1, GameState.answer_efficiency * GameState.hot_multiplier())
 		if hud != null:
 			hud.pop_number(anchor, "+%.1f" % gain, "gain")
@@ -1352,6 +1450,8 @@ func _on_answered(correct: bool) -> void:
 			elif GameState.residual_pages > 0:
 				hud.toast("残页 +1（%d/%d）" % [GameState.residual_pages, GameState.PAGES_PER_HINT])
 		map.noise_made.emit(player.position, 45.0)
+		if GameState.world == 2 and not GameState.tutorial_active:
+			GameState.damage_contamination(CONTAM_ANSWER_WRONG)
 	_update_answer_efficiency()
 	if GameState.run_state == GameState.RunState.CLEARED:
 		_on_level_cleared()
@@ -1531,6 +1631,7 @@ func _on_player_caught(by: Node2D) -> void:
 		_punish_effect(by)
 		GameState.add_warning(1)
 		GameState.damage_emptiness(6.0)
+		GameState.damage_contamination(CONTAM_CAUGHT)
 		_pop_caught_numbers()
 		player.stun(0.8)
 		player.velocity = Vector2.ZERO
@@ -1547,6 +1648,7 @@ func _on_player_caught(by: Node2D) -> void:
 	_punish_effect(by)
 	GameState.add_warning(1)
 	GameState.damage_emptiness(6.0)
+	GameState.damage_contamination(CONTAM_CAUGHT)
 	_pop_caught_numbers()
 	player.stun(1.2)
 	player.position = map.exit_pos

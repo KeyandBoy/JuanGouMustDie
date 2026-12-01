@@ -55,6 +55,8 @@ var action_tex: Texture2D = null
 var action_timer := 0.0
 var use_generated := false
 var speed := 148.0
+var base_speed := 148.0
+var _contam_tier_seen := 0
 var idle_timer := 8.0
 var attack_cd := 0.0
 var recover_timer := 0.0
@@ -196,9 +198,15 @@ func setup(p_map: Node2D, p_player: Node2D, p_level: int = 4) -> void:
 	map = p_map
 	player = p_player
 	level = p_level
-	speed = (148.0 if level <= 4 else 158.0) * CHASE_SPEED_MULT
+	base_speed = (148.0 if level <= 4 else 158.0) * CHASE_SPEED_MULT
+	speed = base_speed * GameState.enemy_buff()
+	_contam_tier_seen = GameState.contamination_tier()
 
 func _physics_process(delta: float) -> void:
+	var ct: int = GameState.contamination_tier()
+	if ct != _contam_tier_seen:
+		_contam_tier_seen = ct
+		speed = base_speed * GameState.enemy_buff()
 	if tutorial_driven:
 		velocity = Vector2.ZERO
 		move_and_slide()
