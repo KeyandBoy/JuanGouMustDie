@@ -3,7 +3,7 @@
 - 更新时间：2026-12-01
 - 最后操作：opencode（第二层 P2）
 - 分支：main
-- 当前 HEAD：`f113cd4`（第三层 P1 刷怪）+ 本次第二层 P2（污染链，哈希待回填）
+- 当前 HEAD：`c46dd43`（第二层 P2 污染链；其下 `f113cd4` 第三层 P1 刷怪、`29c3ae1` 第三层 M3）
 - 已推送 origin/main：见 `git status`（2026-11-17 实测 `git -c http.proxy= -c https.proxy= push` 成功）
 - 工作区：`tests/shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
@@ -44,7 +44,7 @@
 
 ## 本轮已完成
 
-- **第二层 P2：污染链（2026-12-01，opencode，哈希待回填）**：
+- **第二层 P2：污染链（2026-12-01，opencode，`c46dd43`）**：
   - `game_state.gd`：`CONTAM_TIERS [25,50,75,100]` / `CONTAM_TIER_NAMES 清醒/错视/幻听/篡改/同化`、`contamination_tier()` / `contamination_tier_name()`；`enemy_buff() = 1 + 0.4×污染/100`、`catch_buff() = 1 + 0.2×污染/100`，`world != 2` 恒 1.0（第一/三层零改动）。
   - `hud.gd`：空虚条下方 9px 紫色污染条 + 档位文字，仅第二层、非教学显示；五档换色。
   - `main.gd` + 新 `shaders/contam_desat.gdshader`：CanvasLayer 6 全屏 ColorRect 采样 `hint_screen_texture`，`saturation = 1 - 污染/100`，≥50 起最高 14% 紫调；低于 HUD 10，界面不被染。
