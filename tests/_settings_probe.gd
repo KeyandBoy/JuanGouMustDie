@@ -37,6 +37,15 @@ func _find_layer_with_settings(layer: CanvasLayer) -> Node:
 			return c
 	return null
 
+func _find_label(n: Node, text: String) -> Node:
+	if n is Label and String(n.get("text")) == text:
+		return n
+	for c in n.get_children():
+		var f := _find_label(c, text)
+		if f != null:
+			return f
+	return null
+
 func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
 	print("VIEWPORT size=", get_viewport().get_visible_rect().size)
@@ -68,6 +77,18 @@ func _ready() -> void:
 	if inst.modal_stack.size() > 0:
 		ui = _find_layer_with_settings(inst.modal_stack[0])
 	_check(ui != null, "settings: panel instanced from HUD gear click")
+	if ui != null:
+		ui._show_section("video")
+		await get_tree().process_frame
+		var flabel := _find_label(ui, "灯光故障")
+		_check(flabel != null, "settings: light fault row exists")
+		if flabel != null:
+			var nbtn := 0
+			for c in flabel.get_parent().get_children():
+				if c is Button:
+					nbtn += 1
+			_check(nbtn == 3, "settings: light fault presets = 3 (%d)" % nbtn)
+		ui._show_section("audio")
 	print("PROBE: close settings")
 	if ui != null:
 		ui.close()

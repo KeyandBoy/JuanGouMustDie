@@ -59,6 +59,19 @@ const BLACKOUT_GAP_MIN := 8.0
 const BLACKOUT_GAP_MAX := 16.0
 const BLACKOUT_DUR_MIN := 0.3
 const BLACKOUT_DUR_MAX := 1.0
+## 停电压暗色 + 淡入淡出速度：硬切会在黑/亮之间产生 ~45 级亮度跳变，很晃眼。
+const DARK_COLOR := Color(0.24, 0.27, 0.34)
+const DARK_FADE := 4.0
+
+# L5 灯光故障（临时停电）：预警触发后循环「亮 → 瞬间骤黑 → 暗等 → 瞬间骤亮」。
+# 危险等级越高：点亮时间越短、黑屏越久、黑屏越频繁；怪物脱离范围后恢复稳定照明。
+const LIGHT_FAULT_LEVEL := 5
+const FAULT_DARK_COLOR := Color(0.028, 0.032, 0.042)
+const FAULT_RANGE_TYRANT := 620.0
+const FAULT_RANGE_MONSTER := 420.0
+const FAULT_RECOVER_DELAY := 0.35
+const FAULT_SFX_OUT := "res://assets/sfx/light/light_out.wav"
+const FAULT_SFX_IN := "res://assets/sfx/light/light_on.wav"
 
 # C13：死亡界面随机小贴士（和关卡台词分开，短、可执行）
 const DEATH_TIPS: Array[String] = [
@@ -92,6 +105,14 @@ var _blackout_left := 0.0
 var _blackout_next := 1.0e9
 var _blackout_toast_shown := false
 var _last_dark := false
+var _dark_mix := 0.0
+var _dark_target := 0.0
+var _dark_color := DARK_COLOR
+var _fault_on := false
+var _fault_dark := false
+var _fault_timer := 0.0
+var _fault_clear := 0.0
+var _fault_danger := 0.0
 var _dialogue_prev_paused := false
 var quiz: CanvasLayer
 var camera: Camera2D
@@ -433,8 +454,8 @@ func _update_breath() -> void:
 func _update_blackout(delta: float) -> void:
 	var permanent := bool(GameState.story_flags.get("blackout", false))
 	var running := GameState.run_state == GameState.RunState.EXPLORING or GameState.run_state == GameState.RunState.QUIZ
-	var can_flicker := GameState.level == 4 and not permanent and running and not transitioning and not cutscene_active
-	if not can_flicker:
+	var can_blackout := GameState.level == 4 and not permanent and running and not transitioning and not cutscene_active
+	if not can_blackout:
 		_blackout_active = false
 		_blackout_left = 0.0
 	elif _blackout_active:
@@ -457,18 +478,31 @@ func _update_blackout(delta: float) -> void:
 		_apply_lighting_visibility()
 
 
-func _apply_lighting_visibility() -> void:
+func _apply_lighting_visibility(instant := false) -> void:
 	var on := true
 	if DevMode.enabled and not DevMode.lighting:
 		on = false
 	_lights_on = on
-	var dark := _blackout_active or bool(GameState.story_flags.get("blackout", false))
+	var dark := _blackout_active or _fault_dark or bool(GameState.story_flags.get("blackout", false))
 	GameState.dark_vision = dark or not on
+	_dark_color = FAULT_DARK_COLOR if _fault_dark else DARK_COLOR
+	_dark_target = 1.0 if dark else 0.0
+	if instant:
+		_dark_mix = _dark_target
 	if world_modulate != null:
 		world_modulate.visible = on
-		world_modulate.color = Color(0.24, 0.27, 0.34) if dark else _world_base_color
+		world_modulate.color = _world_base_color.lerp(_dark_color, _dark_mix)
 	if level_lights != null:
-		level_lights.visible = on and not dark
+		level_lights.visible = on
+
+## 停电/恢复时把世界色温渐变过去，避免一帧内从亮到黑的硬切。
+## 注意：L5 灯光故障走 instant 分支，按规格要求「瞬间骤黑/骤亮」，不走这里。
+func _update_dark_mix(delta: float) -> void:
+	if is_equal_approx(_dark_mix, _dark_target):
+		return
+	_dark_mix = move_toward(_dark_mix, _dark_target, delta * DARK_FADE)
+	if world_modulate != null:
+		world_modulate.color = _world_base_color.lerp(_dark_color, _dark_mix)
 
 func _update_lights(delta: float) -> void:
 	if DevMode.enabled and DevMode.lighting != _lights_on:
@@ -479,8 +513,122 @@ func _update_lights(delta: float) -> void:
 	var i := 0
 	for child in level_lights.get_children():
 		if child is PointLight2D:
-			child.energy = 0.42 + sin(_light_time * 2.1 + float(i) * 1.7) * 0.045
+			# _dark_mix 把走廊灯一起淡出，停电不再是瞬间全灭
+			child.energy = (0.42 + sin(_light_time * 2.1 + float(i) * 1.7) * 0.045) * (1.0 - _dark_mix)
 		i += 1
+
+# ---------------------------------------------------------------- L5 灯光故障
+
+## 0=关闭 / 35=减弱 / 100=正常。减弱时点亮更久、黑屏更短、触发门槛更高。
+func light_fault_strength() -> float:
+	return clampf(float(SaveManager.get_setting("light_fault", 100.0)) / 100.0, 0.0, 1.0)
+
+## 单次「正常亮着」的时长。危险越高上限越短。
+func fault_lit_time(danger: float) -> float:
+	var d := clampf(danger, 0.0, 1.0)
+	var t := randf_range(0.4, lerpf(2.0, 0.9, d))
+	return t * lerpf(2.0, 1.0, light_fault_strength())
+
+## 单次「骤黑」的时长。危险越高下限越长。
+func fault_dark_time(danger: float) -> float:
+	var d := clampf(danger, 0.0, 1.0)
+	var t := randf_range(lerpf(0.2, 0.6, d), 1.2)
+	return t * lerpf(0.45, 1.0, light_fault_strength())
+
+## 预警强度 0~1：暴君按距离，普通学生按 chase/search/stalk + 距离；离开范围即 0。
+func threat_danger() -> float:
+	if player == null or not is_instance_valid(player):
+		return 0.0
+	var p := player.position
+	var best := 0.0
+	for t in get_tree().get_nodes_in_group("tyrants"):
+		if not is_instance_valid(t):
+			continue
+		if bool(t.get("fading")):
+			continue
+		var idle_v = t.get("idle_timer")
+		var stun_v = t.get("stun_timer")
+		var rec_v = t.get("recover_timer")
+		if (idle_v != null and float(idle_v) > 0.0) \
+				or (stun_v != null and float(stun_v) > 0.0) \
+				or (rec_v != null and float(rec_v) > 0.0):
+			continue
+		var d := p.distance_to((t as Node2D).position)
+		if d > FAULT_RANGE_TYRANT:
+			continue
+		best = maxf(best, 0.35 + 0.65 * (1.0 - d / FAULT_RANGE_TYRANT))
+	for s in get_tree().get_nodes_in_group("students"):
+		if not is_instance_valid(s):
+			continue
+		var st := String(s.get("state"))
+		var factor := 0.0
+		if st == "chase":
+			factor = 1.0
+		elif st == "search":
+			factor = 0.75
+		elif st == "stalk":
+			factor = 0.6
+		else:
+			continue
+		var d := p.distance_to((s as Node2D).position)
+		if d > FAULT_RANGE_MONSTER:
+			continue
+		best = maxf(best, factor * (0.35 + 0.65 * (1.0 - d / FAULT_RANGE_MONSTER)))
+	return clampf(best, 0.0, 1.0)
+
+func _update_light_fault(delta: float) -> void:
+	var running := GameState.run_state == GameState.RunState.EXPLORING \
+		or GameState.run_state == GameState.RunState.QUIZ
+	var strength := light_fault_strength()
+	if GameState.level != LIGHT_FAULT_LEVEL or strength <= 0.001 \
+			or not running or transitioning or cutscene_active:
+		_stop_light_fault()
+		return
+	_fault_danger = threat_danger()
+	var threshold := lerpf(0.55, 0.12, strength)
+	if not _fault_on:
+		if _fault_danger < threshold:
+			return
+		# 预警触发：先正常亮 0.4~2s，然后进入「骤黑/骤亮」循环
+		_fault_on = true
+		_fault_dark = false
+		_fault_clear = 0.0
+		_fault_timer = fault_lit_time(_fault_danger)
+		_apply_lighting_visibility(true)
+		return
+	if _fault_danger <= 0.001:
+		_fault_clear += delta
+		if _fault_clear >= FAULT_RECOVER_DELAY:
+			_stop_light_fault()
+		return
+	_fault_clear = 0.0
+	_fault_timer -= delta
+	if _fault_timer > 0.0:
+		return
+	# 无过渡硬切：断电 → 近全黑；恢复 → 直接跳回正常亮度
+	_fault_dark = not _fault_dark
+	_fault_timer = fault_dark_time(_fault_danger) if _fault_dark else fault_lit_time(_fault_danger)
+	_apply_lighting_visibility(true)
+	_play_light_fault_sfx(_fault_dark)
+
+func _stop_light_fault() -> void:
+	var was_dark := _fault_dark
+	if not _fault_on and not was_dark:
+		_fault_clear = 0.0
+		return
+	_fault_on = false
+	_fault_dark = false
+	_fault_timer = 0.0
+	_fault_clear = 0.0
+	_apply_lighting_visibility(true)
+	if was_dark:
+		_play_light_fault_sfx(false)
+
+func _play_light_fault_sfx(dark: bool) -> void:
+	if AudioManager == null:
+		return
+	AudioManager.play_sfx(FAULT_SFX_OUT if dark else FAULT_SFX_IN, -4.0, randf_range(0.96, 1.04))
+
 
 func _setup_minimap() -> void:
 	if not MINIMAP_ENABLED:
@@ -570,8 +718,13 @@ func _setup_level(p_spawn_random := false) -> void:
 	_blackout_left = 0.0
 	_blackout_next = randf_range(5.0, 10.0) if GameState.level == 4 else 1.0e9
 	_blackout_toast_shown = false
+	_fault_on = false
+	_fault_dark = false
+	_fault_timer = 0.0
+	_fault_clear = 0.0
+	_fault_danger = 0.0
 	_last_dark = false
-	_apply_lighting_visibility()
+	_apply_lighting_visibility(true)
 	_last_dark = GameState.dark_vision
 	# 进层/读档时不补播旧档位的提示，只记住当前档位
 	_contam_tier_shown = GameState.contamination_tier() if GameState.world == 2 and not GameState.tutorial_active else 0
@@ -1000,8 +1153,10 @@ func _on_item_full(item_id: String) -> void:
 
 func _process(delta: float) -> void:
 	_update_contamination(delta)
-	_update_lights(delta)
 	_update_blackout(delta)
+	_update_light_fault(delta)
+	_update_dark_mix(delta)
+	_update_lights(delta)
 	_update_breath()
 	_update_footsteps()
 	_update_lingering_items(delta)

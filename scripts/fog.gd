@@ -44,8 +44,6 @@ var _zone_alpha: Dictionary = {}
 var ambient: ColorRect
 var ambient_density := 0.0
 var ambient_target := 0.0
-var flicker: ColorRect
-var flicker_timer := 0.0
 var tutorial_mode := false
 
 func _ready() -> void:
@@ -89,12 +87,6 @@ func _ready() -> void:
 	ambient.visible = false
 	ambient_layer.add_child(ambient)
 
-	flicker = ColorRect.new()
-	flicker.color = Color(0.0, 0.0, 0.02, 0.0)
-	flicker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flicker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ambient_layer.add_child(flicker)
-
 func setup(p_map: Node2D, p_player: Node2D) -> void:
 	map = p_map
 	player = p_player
@@ -134,7 +126,6 @@ func _process(delta: float) -> void:
 	_update_light()
 	_apply_halo()
 	_update_ambient(delta)
-	_update_flicker(delta)
 	if player == null or not is_instance_valid(player):
 		if halo != null:
 			halo.visible = false
@@ -282,19 +273,6 @@ func _rect_dist(r: Rect2, p: Vector2) -> float:
 	var dx := maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0)
 	var dy := maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)
 	return sqrt(dx * dx + dy * dy)
-
-func _update_flicker(delta: float) -> void:
-	if flicker == null:
-		return
-	if GameState.level < 5:
-		flicker.color.a = 0.0
-		return
-	flicker_timer -= delta
-	if flicker_timer <= 0.0:
-		flicker_timer = randf_range(0.05, 0.5)
-		flicker.color.a = 0.0 if randf() < 0.45 else randf_range(0.2, 0.5)
-	else:
-		flicker.color.a = move_toward(flicker.color.a, 0.0, delta * 1.6)
 
 func _update_ambient(delta: float) -> void:
 	if ambient == null:

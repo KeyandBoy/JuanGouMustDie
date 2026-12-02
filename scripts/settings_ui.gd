@@ -222,7 +222,32 @@ func _build_video() -> void:
 	_content.add_child(shake_row)
 
 	_content.add_child(HSeparator.new())
-	_content.add_child(_section_note("以后可以在这里放：亮度/伽马、像素缩放、画面亮度闪烁强度（无障碍）。"))
+	_content.add_child(_section_note("灯光故障：5F 靠近怪物时灯管会短暂停电。对光敏感/容易头晕的玩家可以关闭或减弱。"))
+	var fault_row := HBoxContainer.new()
+	fault_row.add_theme_constant_override("separation", 8)
+	var fault_lbl := Label.new()
+	fault_lbl.text = "灯光故障"
+	fault_lbl.custom_minimum_size = Vector2(96, 0)
+	fault_row.add_child(fault_lbl)
+	var fgroup := ButtonGroup.new()
+	var fpresets := [["关闭", 0.0], ["减弱", 35.0], ["正常", 100.0]]
+	var fcurrent := float(SaveManager.get_setting("light_fault", 100.0))
+	for p in fpresets:
+		var b := Button.new()
+		b.text = String(p[0])
+		b.toggle_mode = true
+		b.button_group = fgroup
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = is_equal_approx(fcurrent, float(p[1]))
+		var v: float = p[1]
+		b.pressed.connect(func():
+			SaveManager.set_setting("light_fault", v)
+			_play_ui_click())
+		fault_row.add_child(b)
+	_content.add_child(fault_row)
+
+	_content.add_child(HSeparator.new())
+	_content.add_child(_section_note("以后可以在这里放：亮度/伽马、像素缩放。"))
 
 # ---------------------------------------------------------------- 操作
 
