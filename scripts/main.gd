@@ -3494,24 +3494,57 @@ func _show_level_select(p_world: int = 0) -> void:
 	vbox.add_child(tabs)
 	for w in [1, 2, 3]:
 		var open: bool = _world_unlocked(w)
-		var tab := Button.new()
-		tab.text = ("锁 · " if not open else "") + String(GameState.WORLD_NAMES.get(w, "第 %d 层" % w))
-		tab.custom_minimum_size = Vector2(220, 40)
-		tab.add_theme_font_size_override("font_size", 18)
-		tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		# 第一层红 / 第二层金 / 第三层暗紫（地狱）
 		var accent := UiTheme.get_button_color(0 if w == 1 else (2 if w == 2 else 5))
-		if w == world:
-			tab.add_theme_stylebox_override("normal", UiTheme.accent_button_style(accent, true))
-			tab.add_theme_stylebox_override("hover", UiTheme.accent_button_style(accent, true))
-			tab.add_theme_stylebox_override("pressed", UiTheme.accent_button_style(accent.darkened(0.2), true))
-			tab.add_theme_color_override("font_color", Color(0.05, 0.03, 0.10))
+		var first_lv: int = 1 if w == 1 else (6 if w == 2 else 11)
+		var last_lv: int = GameState.last_level_of_world(first_lv)
+		var cleared_count := 0
+		var world_stars := 0
+		for lv in range(first_lv, last_lv + 1):
+			var b: int = GameState.star_best(lv)
+			world_stars += b
+			if b > 0 or lv < GameState.max_cleared_level:
+				cleared_count += 1
+
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(214, 88)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sb := UiTheme.panel_style(accent if open else Color(0.35, 0.33, 0.42), Color(0.10, 0.08, 0.14, 0.98), 2)
+		if w == world and open:
+			sb.border_width_bottom = 5
+			sb.shadow_size = 3
+		card.add_theme_stylebox_override("panel", sb)
+		tabs.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(cv)
+
+		var name_lbl := Label.new()
+		name_lbl.text = String(GameState.WORLD_NAMES.get(w, "第 %d 层" % w))
+		name_lbl.add_theme_font_size_override("font_size", 18)
+		name_lbl.add_theme_color_override("font_color", accent if open else UiTheme.COL_TEXT_DIM)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(name_lbl)
+
+		var status_lbl := Label.new()
+		status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status_lbl.add_theme_font_size_override("font_size", 12)
+		if open:
+			status_lbl.text = "%d/%d 层已通关 · ★%d%s" % [
+				cleared_count, last_lv - first_lv + 1, world_stars,
+				" · 当前" if w == world else ""]
+			status_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 		else:
-			tab.add_theme_stylebox_override("normal", UiTheme.accent_button_style(accent.darkened(0.35) if open else Color(0.35, 0.33, 0.42)))
-			tab.add_theme_stylebox_override("hover", UiTheme.accent_button_style(accent, false))
-			tab.add_theme_stylebox_override("pressed", UiTheme.accent_button_style(accent.darkened(0.25), true))
-			tab.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM if not open else UiTheme.COL_TEXT)
-		tab.pressed.connect(func():
+			status_lbl.text = "锁 · 未解锁\n通关第 %d 层后开放" % (first_lv - 1)
+			status_lbl.add_theme_color_override("font_color", Color(0.62, 0.50, 0.44))
+		cv.add_child(status_lbl)
+
+		var hit := Button.new()
+		hit.flat = true
+		hit.text = ""
+		hit.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hit.pressed.connect(func():
 			if w == world:
 				return
 			AudioManager.kick()
@@ -3520,7 +3553,7 @@ func _show_level_select(p_world: int = 0) -> void:
 				return
 			_pop_modal(layer)
 			_show_level_select(w))
-		tabs.add_child(tab)
+		card.add_child(hit)
 
 	var tip := Label.new()
 	tip.text = "通关第 n 层永久解锁第 n+1 层"
