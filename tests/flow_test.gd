@@ -425,13 +425,13 @@ func _ready() -> void:
 	_check(inst.player.position.distance_to(inst.map.exit_pos) > 1.0, "spawn: random room, not hall", failures)
 	_check(inst._spawn_point_clear(inst.player.position), "spawn: clear of desks and boxes", failures)
 	inst.hud._set_panel_side("left", false)
-	_check(inst.hud._side_for_point(Vector2(20, 20)) == "right", "hud: top-left corner flips panel right", failures)
-	_check(inst.hud._side_for_point(Vector2(640, 360)) == "left", "hud: screen center keeps panel left", failures)
+	_check(inst.hud._side_for_point(Vector2(20, 20)) == "left", "hud: info panel stays top-left", failures)
+	_check(inst.hud._side_for_point(Vector2(640, 360)) == "left", "hud: fixed layout never flips", failures)
+	var hud_rect: Rect2 = inst.hud._panel_rect()
+	_check(hud_rect.position.x < 40.0 and hud_rect.position.y < 40.0, "hud: info panel anchored top-left", failures)
 	inst.hud._set_panel_side("right", false)
-	var right_rect: Rect2 = inst.hud._panel_rect()
-	_check(inst.hud.panel_side == "right" and right_rect.position.y < 40.0, "hud: panel parks at top-right", failures)
-	_check(inst.hud._side_for_point(right_rect.get_center()) == "left", "hud: player under right panel flips it back", failures)
-	inst.hud._set_panel_side("left", false)
+	hud_rect = inst.hud._panel_rect()
+	_check(inst.hud.panel_side == "left" and hud_rect.position.x < 40.0, "hud: legacy side switch is a no-op", failures)
 	var t_before := GameState.play_time
 	inst._show_pause_menu()
 	_check(get_tree().paused, "pause: tree paused", failures)
@@ -507,6 +507,23 @@ func _ready() -> void:
 	inst.quiz.close()
 	await get_tree().create_timer(0.5).timeout
 	_check(absf(inst.camera.zoom.x - inst.camera_zoom_base) < 0.05, "camera restores zoom (%.2f)" % inst.camera.zoom.x, failures)
+
+	# 答题直接触发通关/失败时不会走 close()，也必须发 closed，避免 HUD 卡在答题态
+	var close_hits := [0]
+	var on_quiz_closed := func() -> void: close_hits[0] += 1
+	inst.quiz.closed.connect(on_quiz_closed)
+	inst.hud.set_quiz_mode(true)
+	GameState.study = GameState.study_goal - 0.1
+	inst.quiz.answered.disconnect(inst._on_answered)
+	inst.quiz.open(qz)
+	inst.quiz._submit(true)
+	inst.quiz.answered.connect(inst._on_answered)
+	_check(close_hits[0] == 1, "quiz: clear-by-answer emits closed once (%d)" % close_hits[0], failures)
+	_check(not inst.hud.quiz_mode, "quiz: hud leaves quiz mode after clear", failures)
+	inst.quiz.closed.disconnect(on_quiz_closed)
+	GameState.run_state = GameState.RunState.EXPLORING
+	GameState.study = 0.0
+	inst._stop_study()
 
 	var d0: Node2D = inst.map.door_nodes[0]
 	d0.set_open(false)

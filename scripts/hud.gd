@@ -26,6 +26,17 @@ var dev_label: Label
 var status_panel: PanelContainer
 var panel_side := "left"
 var reserve_top_right := false
+## 精简 / 完整 HUD：精简只留楼层目标、生存状态、警告、污染和快捷道具。
+var compact_mode := true
+## 答题时收起小地图、星星等次要信息，但保留生存状态与道具栏。
+var quiz_mode := false
+var info_panel: PanelContainer
+var status_card: PanelContainer
+var goal_row: Control
+var dash_row: Control
+var detail_label: Label
+var stars_value_label: Label
+var contam_box: HBoxContainer
 var _toast_box: VBoxContainer
 var _toast_queue: Array[String] = []
 var _toast_live: Array[Control] = []
@@ -74,6 +85,7 @@ var _contam_tier_shown := -1
 
 func _ready() -> void:
 	layer = 10
+	compact_mode = String(SaveManager.get_setting("hud_density", "compact")) != "full"
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,21 +117,22 @@ func _ready() -> void:
 	dev_label.text = DevMode.status_text()
 	root.add_child(dev_label)
 
-	# —— 左上信息卡：chip 行 + 三条状态条 ——
+	# —— 左上：楼层 / 净答对目标（默认常驻） ——
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	panel.offset_left = 8
-	panel.offset_top = 8
+	panel.offset_left = 12
+	panel.offset_top = 10
 	panel.custom_minimum_size = Vector2(262, 0)
 	panel.self_modulate = Color(1, 1, 1, 0.94)
 	root.add_child(panel)
 	status_panel = panel
+	info_panel = panel
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 6)
 	panel.add_child(vbox)
 
-	# chip 行：楼层+时段 | ★ | 警告方块
+	# chip 行：楼层 + 时段 + 星星余额（完整模式）
 	var chip_row := HBoxContainer.new()
 	chip_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(chip_row)
@@ -133,25 +146,154 @@ func _ready() -> void:
 	stars_label = _chip(chip_row)
 	stars_label.modulate = UiTheme.COL_GOLD
 	stars_label.text = "★ 0"
-	var pip_gap := Control.new()
-	pip_gap.custom_minimum_size = Vector2(6, 0)
-	chip_row.add_child(pip_gap)
+
+	# 净答对目标：压成一行标签 + 细条，始终可见
+	goal_row = HBoxContainer.new()
+	goal_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(goal_row)
+	study_label = Label.new()
+	study_label.add_theme_font_size_override("font_size", 13)
+	study_label.text = "净答对 0.0/5"
+	study_label.custom_minimum_size = Vector2(96, 0)
+	study_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	goal_row.add_child(study_label)
+	study_bar = ProgressBar.new()
+	study_bar.min_value = 0
+	study_bar.max_value = 5
+	study_bar.custom_minimum_size = Vector2(120, 9)
+	study_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	study_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	study_bar.show_percentage = false
+	study_bar.add_theme_stylebox_override("background", _bar_bg())
+	study_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_ACCENT))
+	goal_row.add_child(study_bar)
+
+	# 完整模式：详细成绩 + 闪避条
+	detail_label = Label.new()
+	detail_label.add_theme_font_size_override("font_size", 12)
+	detail_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	detail_label.text = "答题 0 · 正确率 0% · 0:00"
+	vbox.add_child(detail_label)
+	dash_row = HBoxContainer.new()
+	dash_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(dash_row)
+	var dash_cap := Label.new()
+	dash_cap.text = "闪避"
+	dash_cap.add_theme_font_size_override("font_size", 12)
+	dash_cap.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	dash_cap.custom_minimum_size = Vector2(96, 0)
+	dash_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dash_row.add_child(dash_cap)
+	dash_bar = ProgressBar.new()
+	dash_bar.min_value = 0
+	dash_bar.max_value = 100
+	dash_bar.custom_minimum_size = Vector2(120, 7)
+	dash_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dash_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dash_bar.show_percentage = false
+	dash_bar.add_theme_stylebox_override("background", _bar_bg())
+	dash_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_CYAN))
+	dash_row.add_child(dash_bar)
+
+	# —— 右上：横向紧凑状态卡（理智 / 警告 / 污染 / 火热） ——
+	var status_row := HBoxContainer.new()
+	status_row.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	status_row.offset_left = 12
+	status_row.offset_right = -12
+	status_row.offset_top = 10
+	status_row.alignment = BoxContainer.ALIGNMENT_END
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(status_row)
+
+	var rpanel := PanelContainer.new()
+	rpanel.self_modulate = Color(1, 1, 1, 0.94)
+	status_row.add_child(rpanel)
+	status_card = rpanel
+
+	var rvbox := VBoxContainer.new()
+	rvbox.add_theme_constant_override("separation", 4)
+	rpanel.add_child(rvbox)
+
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 8)
+	rvbox.add_child(srow)
+	var sanity_cap := Label.new()
+	sanity_cap.text = "理智"
+	sanity_cap.add_theme_font_size_override("font_size", 12)
+	sanity_cap.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	sanity_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	srow.add_child(sanity_cap)
+	emptiness_bar = ProgressBar.new()
+	emptiness_bar.min_value = 0
+	emptiness_bar.max_value = 100
+	emptiness_bar.custom_minimum_size = Vector2(84, 10)
+	emptiness_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	emptiness_bar.show_percentage = false
+	emptiness_bar.add_theme_stylebox_override("background", _bar_bg())
+	emptiness_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_RED))
+	srow.add_child(emptiness_bar)
+	var empty_val := Label.new()
+	empty_val.name = "EmptinessValue"
+	empty_val.text = "100"
+	empty_val.add_theme_font_size_override("font_size", 12)
+	empty_val.custom_minimum_size = Vector2(26, 0)
+	empty_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	empty_val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	srow.add_child(empty_val)
+
+	var divider := ColorRect.new()
+	divider.color = Color(0.38, 0.48, 0.42, 0.55)
+	divider.custom_minimum_size = Vector2(1, 16)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	srow.add_child(divider)
+
 	var warn_cap := Label.new()
 	warn_cap.text = "警告"
 	warn_cap.add_theme_font_size_override("font_size", 12)
 	warn_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	chip_row.add_child(warn_cap)
+	srow.add_child(warn_cap)
 	for i in 5:
 		var pip := Panel.new()
 		pip.custom_minimum_size = Vector2(11, 11)
 		_style_pip(pip, false)
-		chip_row.add_child(pip)
+		srow.add_child(pip)
 		_warning_pips.append(pip)
+
+	contam_box = HBoxContainer.new()
+	contam_box.add_theme_constant_override("separation", 8)
+	srow.add_child(contam_box)
+	var contam_div := ColorRect.new()
+	contam_div.color = Color(0.38, 0.48, 0.42, 0.55)
+	contam_div.custom_minimum_size = Vector2(1, 16)
+	contam_div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	contam_box.add_child(contam_div)
+	var contam_cap := Label.new()
+	contam_cap.text = "污染"
+	contam_cap.add_theme_font_size_override("font_size", 12)
+	contam_cap.add_theme_color_override("font_color", UiTheme.COL_PURPLE)
+	contam_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	contam_box.add_child(contam_cap)
+	contamination_bar = ProgressBar.new()
+	contamination_bar.min_value = 0
+	contamination_bar.max_value = 100
+	contamination_bar.custom_minimum_size = Vector2(54, 8)
+	contamination_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	contamination_bar.show_percentage = false
+	contamination_bar.add_theme_stylebox_override("background", _bar_bg())
+	contamination_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_PURPLE))
+	contam_box.add_child(contamination_bar)
+	contamination_label = Label.new()
+	contamination_label.add_theme_font_size_override("font_size", 12)
+	contamination_label.add_theme_color_override("font_color", UiTheme.COL_PURPLE)
+	contamination_label.text = "0 · 清醒"
+	contamination_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	contam_box.add_child(contamination_label)
+	contam_box.visible = false
 
 	# 火热槽：连对 3/6/9 依次点亮；不热时整行隐藏
 	hot_chip = PanelContainer.new()
 	hot_chip.add_theme_stylebox_override("normal", _chip_bg())
-	vbox.add_child(hot_chip)
+	rvbox.add_child(hot_chip)
 	var hot_row := HBoxContainer.new()
 	hot_row.add_theme_constant_override("separation", 6)
 	hot_chip.add_child(hot_row)
@@ -171,63 +313,13 @@ func _ready() -> void:
 		_hot_pips.append(hp)
 	hot_chip.visible = false
 
-	# 净答对（绿）——第二重要：中等高度
-	study_label = Label.new()
-	study_label.add_theme_font_size_override("font_size", 13)
-	study_label.text = "净答对 0.0/5"
-	vbox.add_child(study_label)
-	study_bar = ProgressBar.new()
-	study_bar.min_value = 0
-	study_bar.max_value = 5
-	study_bar.custom_minimum_size = Vector2(238, 12)
-	study_bar.add_theme_stylebox_override("background", _bar_bg())
-	study_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_ACCENT))
-	vbox.add_child(study_bar)
-
-	# 空虚 / 理智（红）——最重的一条，比其它两条高
-	emptiness_bar = ProgressBar.new()
-	emptiness_bar.min_value = 0
-	emptiness_bar.max_value = 100
-	emptiness_bar.custom_minimum_size = Vector2(238, 18)
-	emptiness_bar.add_theme_stylebox_override("background", _bar_bg())
-	emptiness_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_RED))
-	vbox.add_child(emptiness_bar)
-
-	# 认知污染（紫）——设计 §4：0~100 细条，显示在空虚条下方；只有第二层显示
-	contamination_label = Label.new()
-	contamination_label.add_theme_font_size_override("font_size", 12)
-	contamination_label.add_theme_color_override("font_color", UiTheme.COL_PURPLE)
-	contamination_label.text = "污染 0 · 清醒"
-	vbox.add_child(contamination_label)
-
-	contamination_bar = ProgressBar.new()
-	contamination_bar.min_value = 0
-	contamination_bar.max_value = 100
-	contamination_bar.custom_minimum_size = Vector2(238, 9)
-	contamination_bar.show_percentage = false
-	contamination_bar.add_theme_stylebox_override("background", _bar_bg())
-	contamination_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_PURPLE))
-	vbox.add_child(contamination_bar)
-	# 第一层默认藏起来（_refresh_contamination 会按 world 决定显隐）
-	contamination_label.visible = false
-	contamination_bar.visible = false
-
-	# 闪避（青）——辅助信息，压成细条
-	dash_bar = ProgressBar.new()
-	dash_bar.min_value = 0
-	dash_bar.max_value = 100
-	dash_bar.custom_minimum_size = Vector2(238, 7)
-	dash_bar.add_theme_stylebox_override("background", _bar_bg())
-	dash_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_CYAN))
-	vbox.add_child(dash_bar)
-
-	# —— 左下：背包槽位卡 + 提示 chip ——
+	# —— 左下：快捷道具栏 ——
 	var bottom_box := VBoxContainer.new()
 	bottom_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bottom_box.offset_left = 16
-	bottom_box.offset_top = -110
-	bottom_box.offset_right = 780
-	bottom_box.offset_bottom = -12
+	bottom_box.offset_top = -104
+	bottom_box.offset_right = 760
+	bottom_box.offset_bottom = -14
 	bottom_box.add_theme_constant_override("separation", 6)
 	root.add_child(bottom_box)
 
@@ -243,9 +335,19 @@ func _ready() -> void:
 	bottom_box.add_child(_effect_box)
 	bottom_box.move_child(_effect_box, 0)
 
+	# —— 底部中央：当前交互/学习提示 ——
+	var prompt_row := HBoxContainer.new()
+	prompt_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	prompt_row.offset_top = -64.0
+	prompt_row.offset_bottom = -20.0
+	prompt_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(prompt_row)
+
 	prompt_chip = PanelContainer.new()
 	prompt_chip.add_theme_stylebox_override("normal", _chip_bg())
-	bottom_box.add_child(prompt_chip)
+	prompt_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_row.add_child(prompt_chip)
 	prompt_label = Label.new()
 	prompt_label.add_theme_font_size_override("font_size", 16)
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -332,8 +434,10 @@ func _ready() -> void:
 	_refresh_hot(GameState.hot_level())
 	_refresh_contamination(GameState.contamination)
 	emptiness_bar.value = GameState.emptiness
+	_update_emptiness_value(GameState.emptiness)
 	dash_bar.max_value = GameState.dash_max_value()
 	dash_bar.value = GameState.dash_energy
+	_apply_density()
 
 	GameState.study_changed.connect(func(_v): _refresh_study())
 	GameState.study_goal_changed.connect(func(_v): _refresh_study())
@@ -341,7 +445,9 @@ func _ready() -> void:
 		_refresh_floor()
 		_refresh_contamination(GameState.contamination))
 	GameState.contamination_changed.connect(_refresh_contamination)
-	GameState.emptiness_changed.connect(func(v): emptiness_bar.value = v)
+	GameState.emptiness_changed.connect(func(v):
+		emptiness_bar.value = v
+		_update_emptiness_value(v))
 	GameState.warnings_changed.connect(_refresh_warnings)
 	GameState.dash_changed.connect(func(v):
 		dash_bar.max_value = GameState.dash_max_value()
@@ -349,7 +455,6 @@ func _ready() -> void:
 	GameState.inventory_changed.connect(_refresh_inventory)
 	GameState.stars_changed.connect(_refresh_stars)
 	GameState.hot_changed.connect(_refresh_hot)
-	get_viewport().size_changed.connect(func(): _set_panel_side(panel_side, false))
 	_build_number_pool(root)
 	_build_fly_layer(root)
 
@@ -530,11 +635,13 @@ func _refresh_contamination(v: float) -> void:
 	var show_bar: bool = GameState.world == 2 and not tutorial_mode and not GameState.tutorial_active
 	contamination_bar.visible = show_bar
 	contamination_label.visible = show_bar
+	if contam_box != null:
+		contam_box.visible = show_bar
 	if not show_bar:
 		return
 	contamination_bar.value = clampf(v, 0.0, 100.0)
 	var tier: int = GameState.contamination_tier()
-	contamination_label.text = "污染 %d · %s" % [int(round(v)), GameState.contamination_tier_name()]
+	contamination_label.text = "%d · %s" % [int(round(v)), GameState.contamination_tier_name()]
 	var k: int = clampi(tier, 0, CONTAM_LABEL_COLORS.size() - 1)
 	if k != _contam_tier_shown:
 		_contam_tier_shown = k
@@ -562,6 +669,34 @@ func _refresh_stars() -> void:
 		var tw2 := create_tween()
 		tw2.tween_property(stars_label, "modulate", Color(1, 1, 1, 1), 0.5)
 
+## 按设置切换精简 / 完整 HUD；切换在下次进入关卡时生效，避免游玩中布局跳动。
+func _apply_density() -> void:
+	if stars_label != null:
+		var stars_show := not quiz_mode and (not compact_mode or tutorial_mode)
+		stars_label.visible = stars_show
+		if stars_label.get_parent() is Control:
+			(stars_label.get_parent() as Control).visible = stars_show
+	if phase_label != null:
+		phase_label.visible = not quiz_mode
+	if detail_label != null:
+		detail_label.visible = not quiz_mode and not compact_mode
+	if dash_row != null:
+		dash_row.visible = not quiz_mode and not compact_mode
+
+## 答题状态：收起次要信息，把楼层目标压成一行；生存状态和道具栏保持。
+func set_quiz_mode(on: bool) -> void:
+	if quiz_mode == on:
+		return
+	quiz_mode = on
+	_apply_density()
+
+func _update_emptiness_value(v: float) -> void:
+	if status_card == null or not is_instance_valid(status_card):
+		return
+	var lbl: Label = status_card.find_child("EmptinessValue", true, false) as Label
+	if lbl != null:
+		lbl.text = "%d" % int(round(clampf(v, 0.0, 100.0)))
+
 func set_tutorial_mode(on: bool) -> void:
 	tutorial_mode = on
 	tutorial_stars = 3 if on else 0
@@ -572,6 +707,7 @@ func set_tutorial_mode(on: bool) -> void:
 		skip_button.visible = on
 	_refresh_floor()
 	_refresh_stars()
+	_apply_density()
 
 func set_task(text: String) -> void:
 	if task_label != null:
@@ -584,7 +720,7 @@ func _refresh_inventory() -> void:
 	_slot_items.clear()
 	var cap := GameState.item_capacity()
 	var head := Label.new()
-	head.text = "背包"
+	head.text = "道具" if compact_mode else "背包"
 	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -656,7 +792,8 @@ func _refresh_inventory() -> void:
 			name_lbl.add_theme_font_size_override("font_size", 13)
 			if GameState.item_rarity(item_id) != "common":
 				name_lbl.add_theme_color_override("font_color", GameState.rarity_def(GameState.item_rarity(item_id))["color"])
-			row.add_child(name_lbl)
+			if not compact_mode:
+				row.add_child(name_lbl)
 		else:
 			var empty_lbl := Label.new()
 			empty_lbl.text = "空"
@@ -946,60 +1083,34 @@ func _process(delta: float) -> void:
 	if dev_label != null:
 		dev_label.text = DevMode.status_text()
 		dev_label.visible = DevMode.enabled
-	# 交互提示呼吸：让底部提示不"死板"，但只做透明度，避免和容器布局打架
-	if prompt_chip != null and prompt_label != null:
-		if prompt_chip.visible:
-			var t := Time.get_ticks_msec() / 1000.0
-			prompt_label.modulate.a = 0.80 + 0.20 * sin(t * 4.0)
-		else:
-			prompt_label.modulate.a = 1.0
-	_update_panel_side(delta)
-	# 低理智：越接近 0 越红，带 1.5s 左右的心跳呼吸
+	if detail_label != null and detail_label.visible:
+		var total := int(GameState.questions_answered)
+		var acc := 0.0
+		if total > 0:
+			acc = 100.0 * float(GameState.quiz_correct) / float(total)
+		detail_label.text = "答题 %d · 正确率 %.0f%% · %s" % [total, acc, _fmt_time_short(GameState.level_time)]
+	# 低理智：红晕随数值加深，但不做脉冲/闪烁，避免和恐怖演出抢注意力。
 	if _sanity_vignette != null:
 		var low := clampf((SANITY_WARN - GameState.emptiness) / SANITY_WARN, 0.0, 1.0)
-		var t := Time.get_ticks_msec() / 1000.0
-		var pulse := 0.55 + 0.45 * (0.5 + 0.5 * sin(t * 4.2))
-		_sanity_vignette.modulate.a = lerpf(_sanity_vignette.modulate.a, low * pulse, clampf(delta * 5.0, 0.0, 1.0))
+		_sanity_vignette.modulate.a = lerpf(_sanity_vignette.modulate.a, low * 0.85, clampf(delta * 5.0, 0.0, 1.0))
+
+func _fmt_time_short(seconds: float) -> String:
+	var s := maxi(0, int(seconds))
+	return "%d:%02d" % [s / 60, s % 60]
 
 func _panel_rect() -> Rect2:
 	if status_panel == null or not is_instance_valid(status_panel):
 		return Rect2()
 	return Rect2(status_panel.position, status_panel.size)
 
-func _side_for_point(p: Vector2) -> String:
-	var r := _panel_rect().grow(26.0)
-	if r.has_point(p):
-		return "right" if panel_side == "left" else "left"
-	return panel_side
+## 信息区固定在左上，不再跟随玩家换边；保留接口给旧测试/脚本。
+func _side_for_point(_p: Vector2) -> String:
+	return "left"
 
-func _set_panel_side(side: String, animate := true) -> void:
-	if status_panel == null or not is_instance_valid(status_panel):
-		return
-	panel_side = side
-	var size := status_panel.size
-	if size.x < 10.0:
-		size = Vector2(262.0, 150.0)
-	var vw := get_viewport().get_visible_rect().size.x
-	var target := Vector2(8.0, 8.0)
-	if side == "right":
-		target = Vector2(vw - size.x - 12.0, 156.0 if reserve_top_right else 8.0)
-	if _panel_tween != null and _panel_tween.is_valid():
-		_panel_tween.kill()
-	if not animate:
-		status_panel.position = target
-		return
-	_panel_tween = create_tween()
-	_panel_tween.tween_property(status_panel, "position", target, 0.16)
+func _set_panel_side(_side: String, _animate := true) -> void:
+	panel_side = "left"
+	if status_panel != null and is_instance_valid(status_panel):
+		status_panel.position = Vector2(12.0, 10.0)
 
-func _update_panel_side(delta: float) -> void:
-	_panel_cooldown = maxf(0.0, _panel_cooldown - delta)
-	var pl := get_tree().get_first_node_in_group("player")
-	if not (pl is Node2D) or status_panel == null or not is_instance_valid(status_panel):
-		return
-	var p: Vector2 = (pl as Node2D).get_global_transform_with_canvas().origin
-	if _panel_cooldown > 0.0:
-		return
-	var want := _side_for_point(p)
-	if want != panel_side:
-		_set_panel_side(want)
-		_panel_cooldown = 0.4
+func _update_panel_side(_delta: float) -> void:
+	pass

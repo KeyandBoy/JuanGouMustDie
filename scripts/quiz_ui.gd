@@ -5,25 +5,57 @@ signal opened
 signal closed
 signal stood_up
 
+## 中央答题面板：约 60% 屏宽，四选项 2×2 大按钮。
+## 答题时保留 HUD 的生存状态与道具栏，只收起小地图；威胁靠近时用屏幕边缘方向条提示，
+## 不自动关闭题目，也不遮住题干。
+const THREAT_RANGE := 340.0
+const EDGE := 8.0
+
 var panel: PanelContainer
 var prompt_label: Label
-var options_box: VBoxContainer
+var options_box: GridContainer
 var fill_edit: LineEdit
 var submit_btn: Button
 var close_btn: Button
 var hint_btn: Button
 var info_label: Label
+var danger_label: Label
 var current_question: Dictionary = {}
 var is_open := false
 var _option_buttons: Array[Button] = []
+var _threat_layer: Control
+var _bars: Dictionary = {}
+var _arrows: Dictionary = {}
+var _danger_amount := 0.0
 
 func _ready() -> void:
 	layer = 20
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.35)
+	dim.color = Color(0, 0, 0, 0.42)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
+
+	_threat_layer = Control.new()
+	_threat_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_threat_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.apply(_threat_layer)
+	add_child(_threat_layer)
+	for side in ["left", "right", "top", "bottom"]:
+		var bar := ColorRect.new()
+		bar.color = Color(0.88, 0.20, 0.18, 0.0)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.visible = false
+		_threat_layer.add_child(bar)
+		_bars[side] = bar
+		var arrow := Label.new()
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		arrow.add_theme_font_size_override("font_size", 26)
+		arrow.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		arrow.add_theme_constant_override("outline_size", 4)
+		arrow.visible = false
+		_threat_layer.add_child(arrow)
+		_arrows[side] = arrow
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -31,31 +63,43 @@ func _ready() -> void:
 	add_child(center)
 
 	panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 380)
+	panel.custom_minimum_size = Vector2(720, 380)
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
 	panel.add_child(vbox)
 
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	vbox.add_child(head)
 	var title := Label.new()
-	title.text = "答题学习（F 暂停 · ESC 起身）"
-	title.add_theme_font_size_override("font_size", 16)
-	vbox.add_child(title)
+	title.text = "答题学习"
+	title.add_theme_font_size_override("font_size", 22)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	danger_label = Label.new()
+	danger_label.add_theme_font_size_override("font_size", 14)
+	danger_label.add_theme_color_override("font_color", Color(0.95, 0.42, 0.34))
+	danger_label.visible = false
+	head.add_child(danger_label)
 
 	info_label = Label.new()
 	info_label.text = ""
 	info_label.add_theme_font_size_override("font_size", 13)
+	info_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	vbox.add_child(info_label)
 
 	prompt_label = Label.new()
 	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	prompt_label.custom_minimum_size = Vector2(0, 60)
+	prompt_label.custom_minimum_size = Vector2(0, 56)
 	prompt_label.add_theme_font_size_override("font_size", 22)
 	vbox.add_child(prompt_label)
 
-	options_box = VBoxContainer.new()
-	options_box.add_theme_constant_override("separation", 6)
+	options_box = GridContainer.new()
+	options_box.columns = 2
+	options_box.add_theme_constant_override("h_separation", 8)
+	options_box.add_theme_constant_override("v_separation", 8)
 	vbox.add_child(options_box)
 
 	fill_edit = LineEdit.new()
@@ -65,6 +109,7 @@ func _ready() -> void:
 	fill_edit.text_submitted.connect(func(_t): _submit_fill())
 
 	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(btn_row)
 	submit_btn = Button.new()
 	submit_btn.text = "提交"
@@ -91,20 +136,25 @@ func open(question: Dictionary) -> void:
 	current_question = question
 	is_open = true
 	visible = true
+	var vw: float = get_viewport().get_visible_rect().size.x
+	panel.custom_minimum_size = Vector2(clampf(vw * 0.6, 600.0, 960.0), 0)
 	GameState.run_state = GameState.RunState.QUIZ
 	opened.emit()
 	prompt_label.text = String(question.get("prompt", "?"))
 	var qtype := String(question.get("type", "choice"))
 	var options: Array = question.get("options", [])
-	info_label.text = "科目：%s　题型：%s　残页 %d/%d　提示符 %d" % [
+	info_label.text = "第 %d 题　科目：%s　题型：%s　残页 %d/%d　提示符 %d" % [
+		int(GameState.questions_answered) + 1,
 		QuestionBank.get_subject_label(question.get("grade", "junior"), question.get("subject", "math")),
 		"选择" if qtype == "choice" else "填空",
 		GameState.residual_pages, GameState.PAGES_PER_HINT, GameState.hint_tokens]
-	for c in options_box.get_children(): c.queue_free()
+	for c in options_box.get_children():
+		c.queue_free()
 	_option_buttons.clear()
 	fill_edit.visible = false
 	submit_btn.visible = false
 	hint_btn.visible = false
+	options_box.visible = true
 	if qtype == "choice" and options.size() >= 2:
 		var letters := ["A", "B", "C", "D", "E", "F"]
 		var buttons: Array[Button] = []
@@ -112,6 +162,9 @@ func open(question: Dictionary) -> void:
 			var btn := Button.new()
 			btn.text = "%s. %s" % [letters[i % letters.size()], String(options[i])]
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.custom_minimum_size = Vector2(0, 58)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.add_theme_font_size_override("font_size", 18)
 			var idx := i
 			btn.pressed.connect(func(): _submit_choice(idx))
 			options_box.add_child(btn)
@@ -130,9 +183,11 @@ func open(question: Dictionary) -> void:
 				_flash_option(buttons[tamper_wrong])
 		_refresh_hint_button()
 	else:
+		options_box.visible = false
 		fill_edit.visible = true
 		submit_btn.visible = true
 		fill_edit.grab_focus()
+	_clear_threat()
 
 func _submit_choice(index: int) -> void:
 	var options: Array = current_question.get("options", [])
@@ -203,23 +258,30 @@ func _submit(correct: bool) -> void:
 	else:
 		GameState.on_wrong_answer()
 	if GameState.run_state == GameState.RunState.CLEARED or GameState.run_state == GameState.RunState.GAMEOVER:
+		var was_open := is_open
 		visible = false
 		is_open = false
 		current_question = {}
+		_clear_threat()
+		if was_open:
+			closed.emit()
 		answered.emit(correct)
 		return
 	close()
 	answered.emit(correct)
 
 func close() -> void:
+	var was_open := is_open
 	visible = false
 	is_open = false
 	if hint_btn != null:
 		hint_btn.visible = false
 	current_question = {}
+	_clear_threat()
 	if GameState.run_state == GameState.RunState.QUIZ:
 		GameState.run_state = GameState.RunState.EXPLORING
-	closed.emit()
+	if was_open:
+		closed.emit()
 
 func _stand_up() -> void:
 	if not is_open:
@@ -227,8 +289,104 @@ func _stand_up() -> void:
 	close()
 	stood_up.emit()
 
+## 威胁方向：只在答题时更新；方向用屏幕四边的色条和箭头表示，数量只影响颜色深浅。
+func _process(_delta: float) -> void:
+	if not is_open:
+		return
+	_update_threat()
+
+func _update_threat() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if not (player is Node2D):
+		_clear_threat()
+		return
+	var pp: Vector2 = (player as Node2D).global_position
+	var best: Node2D = null
+	var best_d := 1.0e9
+	for group in ["tyrants", "students"]:
+		for n in get_tree().get_nodes_in_group(group):
+			if not (n is Node2D):
+				continue
+			var d: float = pp.distance_to((n as Node2D).global_position)
+			if d < best_d:
+				best_d = d
+				best = n as Node2D
+	if best == null or best_d > THREAT_RANGE:
+		_clear_threat()
+		return
+	var amount: float = clampf(1.0 - best_d / THREAT_RANGE, 0.0, 1.0)
+	_danger_amount = amount
+	var delta := best.global_position - pp
+	var side := "left"
+	if absf(delta.x) >= absf(delta.y):
+		side = "right" if delta.x > 0.0 else "left"
+	else:
+		side = "bottom" if delta.y > 0.0 else "top"
+	_show_edge(side, amount)
+	danger_label.visible = true
+	danger_label.text = "⚠ 附近有东西" if amount < 0.6 else "⚠ 威胁逼近"
+
+func _show_edge(side: String, amount: float) -> void:
+	_clear_threat()
+	var col := Color(0.95, 0.30 + 0.28 * (1.0 - amount), 0.22, 0.22 + 0.62 * amount)
+	var bar: ColorRect = _bars[side]
+	bar.visible = true
+	bar.color = col
+	var arrow: Label = _arrows[side]
+	arrow.visible = true
+	arrow.add_theme_color_override("font_color", col)
+	match side:
+		"left":
+			arrow.text = "◀"
+		"right":
+			arrow.text = "▶"
+		"top":
+			arrow.text = "▲"
+		"bottom":
+			arrow.text = "▼"
+	_place_edges()
+
+func _place_edges() -> void:
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	for side in _bars.keys():
+		var bar: ColorRect = _bars[side]
+		var arrow: Label = _arrows[side]
+		var w: float = EDGE
+		var h: float = EDGE
+		match side:
+			"left":
+				bar.position = Vector2.ZERO
+				bar.size = Vector2(w, vp.y)
+				arrow.position = Vector2(10.0, vp.y * 0.5 - 20.0)
+			"right":
+				bar.position = Vector2(vp.x - w, 0.0)
+				bar.size = Vector2(w, vp.y)
+				arrow.position = Vector2(vp.x - 38.0, vp.y * 0.5 - 20.0)
+			"top":
+				bar.position = Vector2.ZERO
+				bar.size = Vector2(vp.x, h)
+				arrow.position = Vector2(vp.x * 0.5 - 12.0, 8.0)
+			"bottom":
+				bar.position = Vector2(0.0, vp.y - h)
+				bar.size = Vector2(vp.x, h)
+				arrow.position = Vector2(vp.x * 0.5 - 12.0, vp.y - 40.0)
+
+func _clear_threat() -> void:
+	_danger_amount = 0.0
+	if danger_label != null:
+		danger_label.visible = false
+	for side in _bars.keys():
+		var bar: ColorRect = _bars[side]
+		if is_instance_valid(bar):
+			bar.visible = false
+	for side in _arrows.keys():
+		var arrow: Label = _arrows[side]
+		if is_instance_valid(arrow):
+			arrow.visible = false
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_open: return
+	if not is_open:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		_stand_up()
 		get_viewport().set_input_as_handled()

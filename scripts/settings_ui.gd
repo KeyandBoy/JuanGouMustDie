@@ -197,6 +197,30 @@ func _build_video() -> void:
 	_content.add_child(fullscreen)
 
 	_content.add_child(HSeparator.new())
+	_content.add_child(_section_note("HUD 密度：精简只留楼层目标、生存状态、警告和快捷道具；完整额外显示背包名称、详细成绩与闪避。切换在下次进入关卡时生效。"))
+	var hud_row := HBoxContainer.new()
+	hud_row.add_theme_constant_override("separation", 8)
+	var hud_lbl := Label.new()
+	hud_lbl.text = "HUD"
+	hud_lbl.custom_minimum_size = Vector2(96, 0)
+	hud_row.add_child(hud_lbl)
+	var hud_group := ButtonGroup.new()
+	var hud_current := String(SaveManager.get_setting("hud_density", "compact"))
+	for p in [["精简", "compact"], ["完整", "full"]]:
+		var b := Button.new()
+		b.text = String(p[0])
+		b.toggle_mode = true
+		b.button_group = hud_group
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = hud_current == String(p[1])
+		var v: String = String(p[1])
+		b.pressed.connect(func():
+			SaveManager.set_setting("hud_density", v)
+			_play_ui_click())
+		hud_row.add_child(b)
+	_content.add_child(hud_row)
+
+	_content.add_child(HSeparator.new())
 	_content.add_child(_section_note("震屏强度：对晕动症友好，也方便录制视频。"))
 	var shake_row := HBoxContainer.new()
 	shake_row.add_theme_constant_override("separation", 8)
@@ -263,6 +287,7 @@ func _build_controls() -> void:
 		["学习 / 继续答题", "F"],
 		["起身 / 取消", "ESC"],
 		["道具 1 / 2 / 3", "R / T / Y"],
+		["小地图收起 / 展开", "M"],
 		["暂停", "ESC"],
 		["交互", "F 或 E"],
 	]:

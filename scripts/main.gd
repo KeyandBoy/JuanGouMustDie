@@ -120,6 +120,7 @@ var _shake_amp := 0.0
 var _shake_left := 0.0
 var _shake_tw: Tween
 var minimap: Control
+var map_visible := true
 var menu_layer: CanvasLayer
 var menu_music_label: Label
 var map_script := preload("res://scripts/school_map.gd")
@@ -645,19 +646,31 @@ func _setup_minimap() -> void:
 	minimap.offset_top = 0.0
 	minimap.offset_right = minimap.size.x
 	minimap.offset_bottom = minimap.size.y
-	minimap.position = Vector2(12.0, 164.0)
+	minimap.position = Vector2(12.0, 96.0)
+	_apply_minimap_visibility()
 
-## 小地图挂在状态卡正下方：卡片在哪一侧，小地图就跟到哪一侧。
+## 小地图挂在左上信息卡正下方；答题时临时收起，答题结束恢复玩家自己的开关。
 func _layout_minimap() -> void:
 	if minimap == null or not is_instance_valid(minimap) or hud == null or not is_instance_valid(hud):
 		return
-	var pos := Vector2(12.0, 164.0)
+	var pos := Vector2(12.0, 96.0)
 	var pr: Rect2 = hud._panel_rect()
 	if pr.size.x > 10.0:
 		pos = Vector2(pr.position.x, pr.end.y + 8.0)
 	var vw: float = get_viewport().get_visible_rect().size.x
 	pos.x = clampf(pos.x, 8.0, maxf(8.0, vw - minimap.size.x - 8.0))
 	minimap.position = pos
+
+func _apply_minimap_visibility() -> void:
+	if minimap == null or not is_instance_valid(minimap):
+		return
+	minimap.visible = map_visible and not (quiz != null and quiz.is_open)
+
+func _toggle_minimap() -> void:
+	map_visible = not map_visible
+	_apply_minimap_visibility()
+	if hud != null:
+		hud.toast("小地图：%s（M 切换）" % ("开" if map_visible else "关"))
 
 func _zoom_for_map() -> float:
 	if GameState.tutorial_active:
@@ -1627,10 +1640,16 @@ func _next_question() -> Dictionary:
 	return QuestionBank.pick_tiered(GameState.questions_answered, GameState.hot_level())
 
 func _on_quiz_opened() -> void:
-	hud.set_prompt("学习中…（F 暂停 · ESC 起身）")
+	hud.set_prompt("答题中…（F 暂停 · ESC 起身）")
+	if hud.has_method("set_quiz_mode"):
+		hud.set_quiz_mode(true)
+	_apply_minimap_visibility()
 	_tween_zoom(minf(camera_zoom_base * 1.5, 1.6))
 
 func _on_quiz_closed() -> void:
+	if hud.has_method("set_quiz_mode"):
+		hud.set_quiz_mode(false)
+	_apply_minimap_visibility()
 	_tween_zoom(camera_zoom_base)
 
 func _on_hot_changed(level: int) -> void:
@@ -2654,6 +2673,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.physical_keycode
+		if kc == KEY_M:
+			if not _modal_open() and quiz != null and not quiz.is_open:
+				_toggle_minimap()
+			get_viewport().set_input_as_handled()
+			return
 		if kc == KEY_R:
 			_use_item(0)
 			get_viewport().set_input_as_handled()
