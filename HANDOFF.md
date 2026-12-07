@@ -1,9 +1,9 @@
 # HANDOFF（双工具交接状态）
 
 - 更新时间：2026-12-07
-- 最后操作：opencode（主菜单视觉重设计：校园公告 + 校务终端）
+- 最后操作：opencode（镜头/探索照明、抓捕演出、HUD/答题及章节地图视觉收尾）
 - 分支：main
-- 当前 HEAD：`7e44f38`（主菜单校园公告 + 校务终端视觉重设计；其下 `893a85e` 无障碍设置、`44f4e6a` 世界主题背景）
+- 本轮功能提交：`c3ba038`（重做探索镜头与游戏内视觉反馈）
 - 已推送 origin/main：本次提交后按 `git status` 确认（2026-11-17 实测 `git -c http.proxy= -c https.proxy= push` 成功）
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
