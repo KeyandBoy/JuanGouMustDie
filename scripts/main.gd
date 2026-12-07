@@ -3295,38 +3295,96 @@ func _show_menu() -> void:
 	gear.pressed.connect(func(): SettingsUi.open(self))
 	menu_layer.add_child(gear)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# 全屏容器默认 STOP 会吃掉右下角齿轮的点击，必须放行（子控件仍然可点）
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiTheme.apply(center)
-	menu_layer.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 0)
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.COL_PANEL_BORDER, UiTheme.COL_PANEL_BG, 3))
-	center.add_child(panel)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	panel.add_child(vbox)
+	var layout := HBoxContainer.new()
+	layout.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layout.offset_left = 64
+	layout.offset_top = 44
+	layout.offset_right = -64
+	layout.offset_bottom = -44
+	layout.add_theme_constant_override("separation", 40)
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_layer.add_child(layout)
+
+	# 左侧是叙事标题区：像深夜教学楼的校务公告，而不是普通游戏标题框。
+	var identity := VBoxContainer.new()
+	identity.custom_minimum_size = Vector2(430, 0)
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	identity.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.add_theme_constant_override("separation", 12)
+	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(identity)
+
+	var seal := Label.new()
+	seal.text = "夜间教学楼  /  校务公告"
+	seal.add_theme_font_size_override("font_size", 15)
+	seal.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+	identity.add_child(seal)
 
 	var title := Label.new()
-	title.text = "卷狗必须死"
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
-	title.add_theme_color_override("font_outline_color", Color(0.36, 0.08, 0.22, 1.0))
-	title.add_theme_constant_override("outline_size", 4)
-	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.55))
-	title.add_theme_constant_override("shadow_offset_x", 2)
-	title.add_theme_constant_override("shadow_offset_y", 2)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
+	title.text = "卷狗\n必须死"
+	title.add_theme_font_size_override("font_size", 62)
+	title.add_theme_color_override("font_color", Color(0.96, 0.93, 0.83))
+	title.add_theme_color_override("font_outline_color", Color(0.34, 0.10, 0.18, 1.0))
+	title.add_theme_constant_override("outline_size", 5)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.72))
+	title.add_theme_constant_override("shadow_offset_x", 4)
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	title.add_theme_constant_override("line_spacing", -8)
+	identity.add_child(title)
 
-	var sub := Label.new()
-	sub.text = "躺平世界 · 学习违法 · 内卷狗必须死"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	sub.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(sub)
+	var motto := Label.new()
+	motto.text = "躺平世界 · 学习违法"
+	motto.add_theme_font_size_override("font_size", 20)
+	motto.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	identity.add_child(motto)
+
+	var notice := PanelContainer.new()
+	notice.custom_minimum_size = Vector2(390, 104)
+	notice.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.48, 0.57, 0.47), Color(0.035, 0.055, 0.047, 0.76), 1))
+	identity.add_child(notice)
+	var notice_text := Label.new()
+	notice_text.text = "校规第 0 条\n禁止认真学习。若发现同学偷偷内卷，\n请立即上报教务处。"
+	notice_text.add_theme_font_size_override("font_size", 15)
+	notice_text.add_theme_color_override("font_color", Color(0.72, 0.76, 0.65))
+	notice_text.add_theme_constant_override("line_spacing", 3)
+	notice.add_child(notice_text)
+
+	var world_stamp := Label.new()
+	world_stamp.text = "档案信号 · " + GameState.world_title(GameState.level)
+	world_stamp.add_theme_font_size_override("font_size", 13)
+	world_stamp.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	identity.add_child(world_stamp)
+
+	var left_spacer := Control.new()
+	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	identity.add_child(left_spacer)
+
+	var left_footer := Label.new()
+	left_footer.text = "躲避视线　·　寻找座位　·　完成学习"
+	left_footer.add_theme_font_size_override("font_size", 12)
+	left_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	identity.add_child(left_footer)
+
+	# 右侧校务终端：收纳所有功能入口，重点动作与辅助操作层级分明。
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(500, 0)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.45, 0.58, 0.48), Color(0.025, 0.045, 0.039, 0.94), 2))
+	layout.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	panel.add_child(vbox)
+
+	var menu_heading := Label.new()
+	menu_heading.text = "校务终端   /   MAIN MENU"
+	menu_heading.add_theme_font_size_override("font_size", 16)
+	menu_heading.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+	vbox.add_child(menu_heading)
+
+	var menu_rule := HSeparator.new()
+	vbox.add_child(menu_rule)
 
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 9)
@@ -3393,6 +3451,12 @@ func _show_menu() -> void:
 		buttons.add_child(import_btn)
 		menu_buttons.append(import_btn)
 
+	for i in menu_buttons.size():
+		var button: Button = menu_buttons[i]
+		button.custom_minimum_size.y = 56 if i == 0 else 44
+		button.add_theme_font_size_override("font_size", 19 if i == 0 else 16)
+	buttons.add_theme_constant_override("separation", 6)
+
 	vbox.add_child(HSeparator.new())
 
 	var tip := Label.new()
@@ -3402,11 +3466,11 @@ func _show_menu() -> void:
 	tip.add_theme_font_size_override("font_size", 12)
 	vbox.add_child(tip)
 
-	# 面板淡入 + 标题弹入 + 按钮错峰出现
+	# 终端淡入 + 标题弹入 + 菜单项错峰出现
 	panel.modulate.a = 0.0
 	var pt := create_tween()
 	pt.tween_property(panel, "modulate:a", 1.0, 0.22)
-	title.pivot_offset = Vector2(260, 36)
+	title.pivot_offset = Vector2(190, 80)
 	title.scale = Vector2(0.82, 0.82)
 	var tt := create_tween()
 	tt.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

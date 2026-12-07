@@ -792,6 +792,14 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 1, "modal: menu alone on stack (%d)" % inst.modal_stack.size(), failures)
 	var menu_l: CanvasLayer = inst.modal_stack[0] if inst.modal_stack.size() > 0 else null
+	if menu_l != null:
+		var menu_texts: Array[String] = []
+		for label in menu_l.find_children("*", "Label", true, false):
+			menu_texts.append((label as Label).text)
+		_check(menu_texts.has("夜间教学楼  /  校务公告") and menu_texts.has("校务终端   /   MAIN MENU"),
+			"menu: themed identity and terminal panels exist", failures)
+		_check(menu_texts.has("校规第 0 条") or menu_texts.any(func(t: String): return t.begins_with("校规第 0 条")),
+			"menu: school-rule flavor copy exists", failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop stacks on menu (%d)" % inst.modal_stack.size(), failures)
