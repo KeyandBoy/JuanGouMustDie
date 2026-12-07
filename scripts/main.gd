@@ -188,6 +188,7 @@ var tutorial_questions: Array = []
 
 func _ready() -> void:
 	GameState.get_random_phase()
+	_setup_gamepad_bindings()
 	_build_world()
 	item_fx = ItemFx.new()
 	item_fx.player = player
@@ -202,6 +203,44 @@ func _is_test_run() -> bool:
 		if "tests/" in a:
 			return true
 	return false
+
+## 手柄预绑定：不改 project.godot，运行时把标准 Xbox 布局挂到现有动作上。
+## 键盘事件保持不变，手柄只是附加；断线/换手柄都不影响键鼠。
+func _setup_gamepad_bindings() -> void:
+	_bind_joy_axis("move_left", JOY_AXIS_LEFT_X, -1.0)
+	_bind_joy_axis("move_right", JOY_AXIS_LEFT_X, 1.0)
+	_bind_joy_axis("move_up", JOY_AXIS_LEFT_Y, -1.0)
+	_bind_joy_axis("move_down", JOY_AXIS_LEFT_Y, 1.0)
+	_bind_joy_button("sprint", JOY_BUTTON_RIGHT_SHOULDER)
+	_bind_joy_button("study", JOY_BUTTON_X)
+	_bind_joy_button("interact", JOY_BUTTON_A)
+	_bind_joy_button("ui_cancel", JOY_BUTTON_B)
+	_bind_joy_button("ui_accept", JOY_BUTTON_A)
+	_bind_joy_button("ui_up", JOY_BUTTON_DPAD_UP)
+	_bind_joy_button("ui_down", JOY_BUTTON_DPAD_DOWN)
+	_bind_joy_button("ui_left", JOY_BUTTON_DPAD_LEFT)
+	_bind_joy_button("ui_right", JOY_BUTTON_DPAD_RIGHT)
+
+func _bind_joy_button(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		return
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and int(e.button_index) == button:
+			return
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
+
+func _bind_joy_axis(action: String, axis: int, value: float) -> void:
+	if not InputMap.has_action(action):
+		return
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadMotion and int(e.axis) == axis and is_equal_approx(float(e.axis_value), value):
+			return
+	var ev := InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
+	InputMap.action_add_event(action, ev)
 
 func _play_intro(continue_to_tutorial := false) -> void:
 	var intro_script := load("res://scripts/intro.gd")

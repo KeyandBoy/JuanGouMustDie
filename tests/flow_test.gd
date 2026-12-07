@@ -432,6 +432,16 @@ func _ready() -> void:
 	inst.hud._set_panel_side("right", false)
 	hud_rect = inst.hud._panel_rect()
 	_check(inst.hud.panel_side == "left" and hud_rect.position.x < 40.0, "hud: legacy side switch is a no-op", failures)
+	var joy_study := false
+	for ev in InputMap.action_get_events("study"):
+		if ev is InputEventJoypadButton:
+			joy_study = true
+	_check(joy_study, "input: gamepad study button bound at runtime", failures)
+	var joy_move := false
+	for ev in InputMap.action_get_events("move_left"):
+		if ev is InputEventJoypadMotion:
+			joy_move = true
+	_check(joy_move, "input: gamepad left stick bound at runtime", failures)
 	var t_before := GameState.play_time
 	inst._show_pause_menu()
 	_check(get_tree().paused, "pause: tree paused", failures)
