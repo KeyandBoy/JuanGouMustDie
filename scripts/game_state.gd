@@ -293,7 +293,6 @@ func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"])
 	for k in story_flags.keys():
 		if String(k).begins_with("dlg_lv_"):
 			story_flags.erase(k)
-	play_time = 0.0
 	set_level(1)
 	study = 0.0
 	emptiness = 50.0
