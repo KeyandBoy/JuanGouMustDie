@@ -78,7 +78,7 @@ func _ready() -> void:
 		ui = _find_layer_with_settings(inst.modal_stack[0])
 	_check(ui != null, "settings: panel instanced from HUD gear click")
 	if ui != null:
-		ui._show_section("video")
+		ui._show_section("access")
 		await get_tree().process_frame
 		var flabel := _find_label(ui, "灯光故障")
 		_check(flabel != null, "settings: light fault row exists")

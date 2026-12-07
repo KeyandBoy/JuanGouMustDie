@@ -3,7 +3,7 @@
 - 更新时间：2026-12-07
 - 最后操作：opencode（UI 架构首批：HUD 分区 / 小地图收纳 / 答题 2×2）
 - 分支：main
-- 当前 HEAD：`44f4e6a`（主菜单背景随档案世界；其下 `43bc57a` 章节地图三张世界卡、`ae8a4be` 游玩时间累计、`f48a13b` 3 档案位 + 练习隔离）
+- 当前 HEAD：待本轮提交后回填
 - 已推送 origin/main：本次提交后按 `git status` 确认（2026-11-17 实测 `git -c http.proxy= -c https.proxy= push` 成功）
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
@@ -53,6 +53,7 @@
   - 完整 HUD 补小地图图例；`flow_test` / `_c_ui_probe` 通过。
   - 章节地图顶部改为三张世界卡：已通关层数/星数、当前世界高亮、未解锁只显示锁与条件。
   - 主菜单背景按最近档案世界切换底色与粒子调色板（学校/地牢/地狱）。
+- **设置收尾（2026-12-07，opencode，工作区）**：新增无障碍分类，将震屏与灯光故障设置移出画面页；`_settings_probe` 和截图流程验证通过。
 - **UI 第五批（2026-12-07，opencode，工作区）**：
   - 运行时手柄绑定（左摇杆/RB/X/A/B/方向键），不改 project.godot；完整 HUD 在手柄连接时显示按键提示。
   - `flow_test` 加手柄绑定断言；四套 + 三探针全绿；无实机手柄回归。

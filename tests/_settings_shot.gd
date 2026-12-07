@@ -21,7 +21,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _snap("res://tests/_shot_settings_audio.png")
 
-	# 画面页：震屏 + 灯光故障（无障碍）
+	# 画面页 + 无障碍页
 	var ui: SettingsUi = null
 	for m in inst.modal_stack:
 		for c in m.get_children():
@@ -31,6 +31,9 @@ func _ready() -> void:
 		ui._show_section("video")
 		await get_tree().create_timer(0.3).timeout
 		await _snap("res://tests/_shot_settings_video.png")
+		ui._show_section("access")
+		await get_tree().create_timer(0.3).timeout
+		await _snap("res://tests/_shot_settings_access.png")
 
 	# 正常关闭（走 close() 才会恢复暂停状态），再关掉主菜单
 	for m in inst.modal_stack.duplicate():

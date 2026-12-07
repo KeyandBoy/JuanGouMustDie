@@ -8,14 +8,15 @@ extends Control
 ##   2. 每个分类的 builder 都是独立函数，互不影响；
 ##   3. 所有值都走 SaveManager.setting，改完即存，不需要"应用"按钮。
 ##
-## 目前有：声音 / 画面 / 操作 / 关于。
-## 以后可以往 SECTION 里加：语言、无障碍（震屏/闪烁强度）、按键重绑定、难度。
+## 目前有：声音 / 画面 / 操作 / 无障碍 / 关于。
+## 以后可以往 SECTION 里加：语言、按键重绑定、难度。
 
-const SECTION_IDS := ["audio", "video", "controls", "about"]
+const SECTION_IDS := ["audio", "video", "controls", "access", "about"]
 const SECTION_TITLES := {
 	"audio": "声音",
 	"video": "画面",
 	"controls": "操作",
+	"access": "无障碍",
 	"about": "关于",
 }
 
@@ -136,6 +137,8 @@ func _show_section(id: String) -> void:
 			_build_video()
 		"controls":
 			_build_controls()
+		"access":
+			_build_accessibility()
 		"about":
 			_build_about()
 
@@ -223,6 +226,13 @@ func _build_video() -> void:
 	_content.add_child(hud_row)
 
 	_content.add_child(HSeparator.new())
+	_content.add_child(_section_note("以后可以在这里放：亮度/伽马、像素缩放。"))
+
+# ---------------------------------------------------------------- 无障碍
+
+func _build_accessibility() -> void:
+	_content.add_child(_section_note("这里只放已经生效的选项；未实现的不会显示成假按钮。"))
+	_content.add_child(HSeparator.new())
 	_content.add_child(_section_note("震屏强度：对晕动症友好，也方便录制视频。"))
 	var shake_row := HBoxContainer.new()
 	shake_row.add_theme_constant_override("separation", 8)
@@ -273,7 +283,7 @@ func _build_video() -> void:
 	_content.add_child(fault_row)
 
 	_content.add_child(HSeparator.new())
-	_content.add_child(_section_note("以后可以在这里放：亮度/伽马、像素缩放。"))
+	_content.add_child(_section_note("以后可以在这里放：字幕、色盲辅助、按键长按替代。"))
 
 # ---------------------------------------------------------------- 操作
 
