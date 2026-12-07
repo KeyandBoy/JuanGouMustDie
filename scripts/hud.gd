@@ -172,7 +172,7 @@ func _ready() -> void:
 	detail_label = Label.new()
 	detail_label.add_theme_font_size_override("font_size", 12)
 	detail_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	detail_label.text = "答题 0 · 正确率 0% · 0:00"
+	detail_label.text = "答题 0 · 正确率 0% · 已探索 0 间 · 0:00"
 	vbox.add_child(detail_label)
 	dash_row = HBoxContainer.new()
 	dash_row.add_theme_constant_override("separation", 8)
@@ -1088,7 +1088,8 @@ func _process(delta: float) -> void:
 		var acc := 0.0
 		if total > 0:
 			acc = 100.0 * float(GameState.quiz_correct) / float(total)
-		detail_label.text = "答题 %d · 正确率 %.0f%% · %s" % [total, acc, _fmt_time_short(GameState.level_time)]
+		detail_label.text = "答题 %d · 正确率 %.0f%% · 已探索 %d 间 · %s" % [
+			total, acc, int(GameState.explored_rooms), _fmt_time_short(GameState.level_time)]
 	# 低理智：红晕随数值加深，但不做脉冲/闪烁，避免和恐怖演出抢注意力。
 	if _sanity_vignette != null:
 		var low := clampf((SANITY_WARN - GameState.emptiness) / SANITY_WARN, 0.0, 1.0)

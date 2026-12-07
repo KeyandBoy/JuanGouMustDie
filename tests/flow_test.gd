@@ -978,6 +978,17 @@ func _ready() -> void:
 			_check(SaveManager.has_save(), "pause: auto-saved before returning", failures)
 			_check(not get_tree().paused, "pause: unpaused after returning", failures)
 
+	# 章节地图：纵向楼层行能构建（3F 为例）
+	inst._show_level_select(1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var floor_labels: Array[String] = []
+	for m in get_tree().get_nodes_in_group("ui_modal"):
+		for l in m.find_children("*", "Label", true, false):
+			floor_labels.append((l as Label).text)
+	_check(floor_labels.has("3F"), "chapter map: vertical floor rows built (%s)" % str(floor_labels.slice(0, 8)), failures)
+	inst._close_all_modals()
+
 	if failures.is_empty():
 		print("FLOW_TEST: ALL PASSED")
 	else:

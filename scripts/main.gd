@@ -3159,7 +3159,7 @@ func _show_level_select(p_world: int = 0) -> void:
 	panel.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "选择楼层"
+	title.text = "章节地图"
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
 	title.add_theme_color_override("font_outline_color", Color(0.36, 0.08, 0.22, 1.0))
@@ -3178,7 +3178,7 @@ func _show_level_select(p_world: int = 0) -> void:
 	for w in [1, 2, 3]:
 		var open: bool = _world_unlocked(w)
 		var tab := Button.new()
-		tab.text = String(GameState.WORLD_NAMES.get(w, "第 %d 层" % w))
+		tab.text = ("锁 · " if not open else "") + String(GameState.WORLD_NAMES.get(w, "第 %d 层" % w))
 		tab.custom_minimum_size = Vector2(220, 40)
 		tab.add_theme_font_size_override("font_size", 18)
 		tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -3214,76 +3214,105 @@ func _show_level_select(p_world: int = 0) -> void:
 	tip.add_theme_font_size_override("font_size", 12)
 	vbox.add_child(tip)
 
-	var cards := HBoxContainer.new()
-	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 10)
-	vbox.add_child(cards)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 360)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+	var floors := VBoxContainer.new()
+	floors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	floors.add_theme_constant_override("separation", 8)
+	scroll.add_child(floors)
 	var card_nodes: Array[Control] = []
+	var focus_row: Control = null
+	var focus_btn: Button = null
+	var main_lv: int = clampi(GameState.max_cleared_level, lv_first, lv_last)
 
-	for lv in range(lv_first, lv_last + 1):
+	# 高楼层在上、低楼层在下：从已通关/当前层向下练习，也保留“向上爬”的方向感。
+	for lv in range(lv_last, lv_first - 1, -1):
 		var accent := UiTheme.get_button_color(lv - 1)
 		var unlocked: bool = GameState.is_level_unlocked(lv)
 		var best: int = GameState.star_best(lv)
+		var cleared: bool = best > 0 or lv < GameState.max_cleared_level
 
-		var card := Control.new()
-		card.custom_minimum_size = Vector2(100, 132)
-		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cards.add_child(card)
+		var row := PanelContainer.new()
+		row.custom_minimum_size = Vector2(0, 64)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row_sb := UiTheme.panel_style(accent if unlocked else Color(0.35, 0.33, 0.42), Color(0.11, 0.08, 0.19, 0.98), 2)
+		row_sb.content_margin_left = 12
+		row_sb.content_margin_right = 12
+		row_sb.content_margin_top = 8
+		row_sb.content_margin_bottom = 8
+		if lv == main_lv and unlocked:
+			row_sb.border_width_left = 6
+		row.add_theme_stylebox_override("panel", row_sb)
+		floors.add_child(row)
+		card_nodes.append(row)
 
-		var card_sb := UiTheme.panel_style(accent if unlocked else Color(0.35, 0.33, 0.42), Color(0.11, 0.08, 0.19, 0.98), 2)
-		card_sb.border_width_top = 7
-		card_sb.shadow_size = 3
-		card_sb.content_margin_left = 4
-		card_sb.content_margin_right = 4
-		var bg := Panel.new()
-		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bg.add_theme_stylebox_override("panel", card_sb)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(bg)
-
-		var card_v := VBoxContainer.new()
-		card_v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		card_v.offset_top = 14
-		card_v.offset_bottom = -12
-		card_v.alignment = BoxContainer.ALIGNMENT_CENTER
-		card_v.add_theme_constant_override("separation", 2)
-		card_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(card_v)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(h)
 
 		var lv_label := Label.new()
 		lv_label.text = "%dF" % lv
+		lv_label.custom_minimum_size = Vector2(54, 0)
 		lv_label.add_theme_font_size_override("font_size", 24)
 		lv_label.add_theme_color_override("font_color", accent if unlocked else UiTheme.COL_TEXT_DIM)
-		lv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lv_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lv_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_v.add_child(lv_label)
+		h.add_child(lv_label)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 2)
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(info)
+
+		var status_text := "未解锁"
+		var status_col := UiTheme.COL_TEXT_DIM
+		if unlocked:
+			if lv == main_lv:
+				status_text = "主线 · " + ("已通关" if cleared else "当前楼层")
+				status_col = accent
+			elif cleared:
+				status_text = "已通关"
+				status_col = UiTheme.COL_GREEN
+			else:
+				status_text = "待通关"
+				status_col = UiTheme.COL_TEXT
+		var status := Label.new()
+		status.text = status_text
+		status.add_theme_font_size_override("font_size", 15)
+		status.add_theme_color_override("font_color", status_col)
+		status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info.add_child(status)
+
+		var best_info: Dictionary = GameState.level_best_of(lv)
+		var best_text := "尚无成绩"
+		if not best_info.is_empty():
+			best_text = "最佳 %s · %.0f 分" % [
+				_format_time(float(best_info.get("time", 0.0))), float(best_info.get("score", 0.0))]
+		elif not unlocked:
+			best_text = "通关上一层后开放"
+		var best_label := Label.new()
+		best_label.text = best_text
+		best_label.add_theme_font_size_override("font_size", 11)
+		best_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		best_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info.add_child(best_label)
 
 		var star_label := Label.new()
-		if not unlocked:
-			star_label.text = "未解锁"
-			star_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-		elif best <= 0:
-			star_label.text = "待通关"
-			star_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-		else:
-			star_label.text = "★".repeat(best)
+		if unlocked:
+			star_label.text = "★".repeat(best) + "☆".repeat(3 - best)
 			star_label.add_theme_color_override("font_color", UiTheme.COL_GOLD)
-		star_label.add_theme_font_size_override("font_size", 12)
-		star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			star_label.text = "锁"
+			star_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		star_label.add_theme_font_size_override("font_size", 18)
+		star_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		star_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_v.add_child(star_label)
-
-		# C2：历史最佳成绩（只显示冲星分更高的那次）
-		var best_info: Dictionary = GameState.level_best_of(lv)
-		if not best_info.is_empty():
-			var best_label := Label.new()
-			best_label.text = "最佳 %s\n%.0f 分" % [
-				_format_time(float(best_info.get("time", 0.0))), float(best_info.get("score", 0.0))]
-			best_label.add_theme_font_size_override("font_size", 11)
-			best_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-			best_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			best_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			card_v.add_child(best_label)
+		h.add_child(star_label)
 
 		if unlocked:
 			var hit := Button.new()
@@ -3293,16 +3322,18 @@ func _show_level_select(p_world: int = 0) -> void:
 			hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			hit.pressed.connect(_on_level_card_pressed.bind(lv))
 			hit.mouse_entered.connect(func():
-				card.pivot_offset = card.size * 0.5
-				var tw := card.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				tw.tween_property(card, "scale", Vector2(1.07, 1.07), 0.14))
+				row.pivot_offset = Vector2(row.size.x * 0.5, row.size.y * 0.5)
+				var tw := row.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(row, "scale", Vector2(1.02, 1.02), 0.12))
 			hit.mouse_exited.connect(func():
-				var tw := card.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				tw.tween_property(card, "scale", Vector2.ONE, 0.12))
-			card.add_child(hit)
+				var tw := row.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_property(row, "scale", Vector2.ONE, 0.12))
+			row.add_child(hit)
+			if lv == main_lv:
+				focus_row = row
+				focus_btn = hit
 		else:
-			card.modulate = Color(0.72, 0.70, 0.80, 0.85)
-		card_nodes.append(card)
+			row.modulate = Color(0.72, 0.70, 0.80, 0.85)
 
 	vbox.add_child(HSeparator.new())
 	var back := _menu_button("返回", UiTheme.COL_CYAN, false, func(): _pop_modal(layer))
@@ -3314,12 +3345,13 @@ func _show_level_select(p_world: int = 0) -> void:
 	for i in card_nodes.size():
 		var c: Control = card_nodes[i]
 		c.modulate.a = 0.0
-		c.scale = Vector2(0.88, 0.88)
-		c.pivot_offset = c.custom_minimum_size * 0.5
 		var ct := create_tween()
-		ct.tween_interval(0.04 * i)
-		ct.tween_property(c, "modulate:a", 1.0, 0.16)
-		ct.parallel().tween_property(c, "scale", Vector2.ONE, 0.16)
+		ct.tween_interval(0.03 * i)
+		ct.tween_property(c, "modulate:a", 1.0, 0.14)
+	if focus_row != null:
+		scroll.call_deferred("ensure_control_visible", focus_row)
+	if focus_btn != null:
+		focus_btn.call_deferred("grab_focus")
 
 	_spawn_menu_lightning(layer)
 
