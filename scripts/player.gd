@@ -25,8 +25,8 @@ const IDLE_FPS := 2.4
 const VISUAL_SCALE := 0.78
 
 var speed_walk := 160.0
-var speed_sprint := 260.0
-var speed_dash := 300.0
+var speed_dash := 620.0
+var dash_duration := 0.18
 var can_move := true
 var stun_timer := 0.0
 var face_dir := Vector2.DOWN
@@ -36,15 +36,15 @@ var idle_time := 0.0
 var sprite: Sprite2D
 var torch: PointLight2D
 var dashing := false
+var dash_timer := 0.0
+var dash_direction := Vector2.DOWN
 var speed_buff_timer := 0.0
 var speed_buff_mult := 1.0
 var passive_speed_mult := 1.0
 var noise_mult := 1.0
 var dash_charge_mult := 1.0
-var dash_drain_from := 0.0
 
 const DASH_CHARGE_RATE := 100.0 / 15.0
-const DASH_DRAIN_RATE := 100.0 / 3.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -84,24 +84,20 @@ func _physics_process(delta: float) -> void:
 		speed_buff_timer = maxf(0.0, speed_buff_timer - delta)
 		if speed_buff_timer <= 0.0:
 			speed_buff_mult = 1.0
-	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var spd := speed_dash if dashing else speed_walk * speed_buff_mult * passive_speed_mult
 	if dashing:
-		spd = speed_dash
-	velocity = dir * spd
-	if dashing and dir.length() > 0.1:
+		velocity = dash_direction * speed_dash
+	else:
+		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		velocity = dir * speed_walk * speed_buff_mult * passive_speed_mult
+	if dashing:
 		GameState.damage_emptiness(delta * 1.5)
 	move_and_slide()
 
 func _update_dash(delta: float) -> void:
 	if dashing:
-		var floor_e := maxf(0.0, dash_drain_from - GameState.DASH_MAX)
-		var next := GameState.dash_energy - DASH_DRAIN_RATE * delta
-		if next <= floor_e:
-			GameState.dash_energy = floor_e
+		dash_timer = maxf(0.0, dash_timer - delta)
+		if dash_timer <= 0.0:
 			dashing = false
-		else:
-			GameState.dash_energy = next
 		return
 	var before := GameState.dash_energy
 	var max_e := GameState.dash_max_value()
@@ -114,8 +110,17 @@ func _update_dash(delta: float) -> void:
 func _start_dash() -> void:
 	if dashing or GameState.dash_energy < GameState.DASH_MAX:
 		return
-	dash_drain_from = GameState.dash_energy
+	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	dash_direction = input_dir.normalized() if input_dir.length_squared() > 0.01 else face_dir.normalized()
+	if dash_direction == Vector2.ZERO:
+		dash_direction = Vector2.DOWN
+	GameState.dash_energy -= GameState.DASH_MAX
+	dash_timer = dash_duration
 	dashing = true
+	velocity = dash_direction * speed_dash
+	Fx.hitstop(3, 0.05)
+	Fx.shake(get_parent(), 0)
+	Fx.sprite_flash(sprite, Color(1.7, 2.2, 2.5), 0.07)
 
 func is_dashing() -> bool:
 	return dashing

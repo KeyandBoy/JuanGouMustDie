@@ -625,12 +625,17 @@ func _ready() -> void:
 
 	GameState.dash_energy = 100.0
 	inst.player.dashing = false
+	inst.player.face_dir = Vector2.RIGHT
 	inst.player._start_dash()
-	_check(inst.player.is_dodging(), "dash: starts when bar full", failures)
+	_check(inst.player.is_dodging(), "dash: starts instantly when bar full", failures)
+	_check(GameState.dash_energy <= 0.01, "dash: spends one energy segment on launch (%.1f)" % GameState.dash_energy, failures)
+	_check(inst.player.velocity.x >= inst.player.speed_dash and inst.player.velocity.y == 0.0,
+		"dash: launches in facing direction at burst speed (%.0f, %.0f)" % [inst.player.velocity.x, inst.player.velocity.y], failures)
+	_check(Engine.time_scale < 1.0, "dash: entry hitstop is active", failures)
 	inst._on_player_caught(null)
 	_check(GameState.warnings == 0, "dash: immune to catch (warnings=%d)" % GameState.warnings, failures)
 	await get_tree().create_timer(0.3).timeout
-	_check(GameState.dash_energy < 95.0, "dash: bar drains (%.0f)" % GameState.dash_energy, failures)
+	_check(not inst.player.dashing, "dash: short burst ends automatically", failures)
 	var mid_energy: float = GameState.dash_energy
 	inst.player.dashing = false
 	await get_tree().create_timer(0.3).timeout
