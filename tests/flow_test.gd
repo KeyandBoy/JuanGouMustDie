@@ -533,11 +533,16 @@ func _ready() -> void:
 	var on_quiz_closed := func() -> void: close_hits[0] += 1
 	inst.quiz.closed.connect(on_quiz_closed)
 	inst.hud.set_quiz_mode(true)
-	GameState.study = GameState.study_goal - 0.1
+	# 暂停 main 的 _process，避免 CLEARED 状态在等反馈的 0.24s 里触发整段通关流程
+	inst.set_process(false)
 	inst.quiz.answered.disconnect(inst._on_answered)
 	inst.quiz.open(qz)
+	GameState.run_state = GameState.RunState.CLEARED
 	inst.quiz._submit(true)
+	_check(inst.quiz.feedback_label.text.contains("正确"), "quiz: short correct feedback shown", failures)
+	await get_tree().create_timer(0.35).timeout
 	inst.quiz.answered.connect(inst._on_answered)
+	inst.set_process(true)
 	_check(close_hits[0] == 1, "quiz: clear-by-answer emits closed once (%d)" % close_hits[0], failures)
 	_check(not inst.hud.quiz_mode, "quiz: hud leaves quiz mode after clear", failures)
 	inst.quiz.closed.disconnect(on_quiz_closed)

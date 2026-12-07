@@ -20,8 +20,10 @@ var close_btn: Button
 var hint_btn: Button
 var info_label: Label
 var danger_label: Label
+var feedback_label: Label
 var current_question: Dictionary = {}
 var is_open := false
+var _submitting := false
 var _option_buttons: Array[Button] = []
 var _threat_layer: Control
 var _bars: Dictionary = {}
@@ -90,6 +92,14 @@ func _ready() -> void:
 	info_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	vbox.add_child(info_label)
 
+	# 正误短反馈：固定留一行高度，避免显示时面板跳一下
+	feedback_label = Label.new()
+	feedback_label.text = ""
+	feedback_label.custom_minimum_size = Vector2(0, 24)
+	feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feedback_label.add_theme_font_size_override("font_size", 17)
+	vbox.add_child(feedback_label)
+
 	prompt_label = Label.new()
 	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prompt_label.custom_minimum_size = Vector2(0, 56)
@@ -136,6 +146,15 @@ func open(question: Dictionary) -> void:
 	current_question = question
 	is_open = true
 	visible = true
+	_submitting = false
+	if feedback_label != null:
+		feedback_label.text = ""
+	if close_btn != null:
+		close_btn.disabled = false
+	if submit_btn != null:
+		submit_btn.disabled = false
+	if hint_btn != null:
+		hint_btn.disabled = false
 	var vw: float = get_viewport().get_visible_rect().size.x
 	panel.custom_minimum_size = Vector2(clampf(vw * 0.6, 600.0, 960.0), 0)
 	GameState.run_state = GameState.RunState.QUIZ
@@ -197,7 +216,7 @@ func _submit_choice(index: int) -> void:
 		correct = false
 	else:
 		correct = (String(options[index]) == answer) or (answer == str(index + 1))
-	_submit(correct)
+	_submit(correct, index)
 
 func _first_wrong_index(options: Array, answer: String) -> int:
 	for i in options.size():
@@ -248,11 +267,23 @@ func _refresh_hint_button() -> void:
 	hint_btn.text = "提示符 ×%d（排除一个错项）" % GameState.hint_tokens
 
 func _submit_fill() -> void:
+	if _submitting:
+		return
 	var answer := String(current_question.get("answer", "")).strip_edges()
 	var guess := fill_edit.text.strip_edges()
 	_submit(not answer.is_empty() and guess == answer)
 
-func _submit(correct: bool) -> void:
+## 选择后先停 0.24 秒显示正误，再结算并切下一题。
+## 这段时间世界继续流动；若被抓住/主动离开，答案作废（is_open 已变 false）。
+func _submit(correct: bool, picked: int = -1) -> void:
+	if _submitting or not is_open:
+		return
+	_submitting = true
+	_show_feedback(correct, picked)
+	await get_tree().create_timer(0.24).timeout
+	_submitting = false
+	if not is_open:
+		return
 	if correct:
 		GameState.on_correct_answer()
 	else:
@@ -270,12 +301,39 @@ func _submit(correct: bool) -> void:
 	close()
 	answered.emit(correct)
 
+func _show_feedback(correct: bool, picked: int) -> void:
+	if feedback_label != null:
+		feedback_label.text = "✓ 回答正确" if correct else "✗ 回答错误"
+		feedback_label.add_theme_color_override("font_color",
+			Color(0.55, 0.92, 0.66) if correct else Color(0.96, 0.42, 0.34))
+	if picked >= 0 and picked < _option_buttons.size():
+		var btn: Button = _option_buttons[picked]
+		if is_instance_valid(btn):
+			btn.modulate = Color(1.2, 1.25, 1.2) if correct else Color(1.3, 0.9, 0.9)
+	for b in _option_buttons:
+		if is_instance_valid(b):
+			b.disabled = true
+	if hint_btn != null:
+		hint_btn.disabled = true
+	if submit_btn != null:
+		submit_btn.disabled = true
+	if close_btn != null:
+		close_btn.disabled = true
+
 func close() -> void:
 	var was_open := is_open
 	visible = false
 	is_open = false
+	_submitting = false
 	if hint_btn != null:
 		hint_btn.visible = false
+		hint_btn.disabled = false
+	if submit_btn != null:
+		submit_btn.disabled = false
+	if close_btn != null:
+		close_btn.disabled = false
+	if feedback_label != null:
+		feedback_label.text = ""
 	current_question = {}
 	_clear_threat()
 	if GameState.run_state == GameState.RunState.QUIZ:
@@ -284,7 +342,7 @@ func close() -> void:
 		closed.emit()
 
 func _stand_up() -> void:
-	if not is_open:
+	if not is_open or _submitting:
 		return
 	close()
 	stood_up.emit()

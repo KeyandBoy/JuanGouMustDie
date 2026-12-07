@@ -84,7 +84,7 @@ func _ready() -> void:
 			if idx < 0:
 				idx = 0
 			inst.quiz._submit_choice(idx)
-		await _frames(2)
+		await get_tree().create_timer(0.32).timeout
 	await _dismiss_all(inst)
 	_check(inst.tutorial.step == 2, "tutorial: 3 answers complete study step (%d)" % inst.tutorial.step)
 	_check(GameState.quiz_correct >= 3, "tutorial: correct answers counted (%d)" % GameState.quiz_correct)
