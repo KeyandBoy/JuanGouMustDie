@@ -3,7 +3,7 @@
 - 更新时间：2026-12-07
 - 最后操作：opencode（UI 架构首批：HUD 分区 / 小地图收纳 / 答题 2×2）
 - 分支：main
-- 当前 HEAD：本次 UI 提交（基于 `1b9b21d`；其下 `d88dea0` L5 危险触发临时停电、`c46dd43` 第二层 P2、`f113cd4` 第三层 P1、`29c3ae1` 第三层 M3）
+- 当前 HEAD：`fe8b298`（UI 首批：HUD 固定分区 / 小地图 M 收纳 / 答题 2×2；基于 `1b9b21d`，其下 `d88dea0` L5 危险触发临时停电、`c46dd43` 第二层 P2、`f113cd4` 第三层 P1、`29c3ae1` 第三层 M3）
 - 已推送 origin/main：本次提交后按 `git status` 确认（2026-11-17 实测 `git -c http.proxy= -c https.proxy= push` 成功）
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
