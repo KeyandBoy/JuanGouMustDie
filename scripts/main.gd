@@ -182,6 +182,7 @@ var lamp_timer := 0.0
 var item_fx: ItemFx
 var last_run_stars := 0
 var last_star_gain := 0
+var last_run_practice := false
 var modal_stack: Array[CanvasLayer] = []
 var tutorial: Node2D
 var tutorial_questions: Array = []
@@ -870,14 +871,20 @@ func _setup_level(p_spawn_random := false) -> void:
 	if GameState.run_state == GameState.RunState.CLEARED:
 		GameState.run_state = GameState.RunState.EXPLORING
 
-func _start_level(p_level: int = 1) -> void:
+func _start_level(p_level: int = 1, practice := false) -> void:
+	var was_cleared := GameState.game_cleared
 	GameState.start_run(GameState.grade_id, GameState.subjects)
 	GameState.set_level(p_level)
+	GameState.practice_mode = practice
+	# start_run 会清结局标记；练习重玩不能改写结局记录。
+	if practice:
+		GameState.game_cleared = was_cleared
 	GameState.get_random_phase()
 	_setup_level(true)
-	hud.toast("%s · %dF · %s · 目标：净答对 %.0f 题" % [
+	hud.toast("%s · %dF · %s · 目标：净答对 %.0f 题%s" % [
 		GameState.world_title(p_level), GameState.level,
-		GameState.get_phase_label(), GameState.study_goal])
+		GameState.get_phase_label(), GameState.study_goal,
+		" · 章节练习" if practice else ""])
 
 func _random_spawn_position() -> Vector2:
 	if map == null or map.rooms.is_empty():
@@ -2177,13 +2184,14 @@ func _on_level_cleared() -> void:
 	end_panel_shown = true
 	GameState.run_state = GameState.RunState.CLEARED
 	_stop_study()
+	last_run_practice = GameState.practice_mode
 	player.can_move = false
 	player.velocity = Vector2.ZERO
 	if quiz.is_open:
 		quiz.close()
 	hud.set_prompt("")
-	hud.toast("第 %d 层目标达成！" % GameState.level)
-	if GameState.is_last_level_of_world():
+	hud.toast("第 %d 层目标达成！%s" % [GameState.level, "（章节练习）" if last_run_practice else ""])
+	if GameState.is_last_level_of_world() and not GameState.practice_mode:
 		# 只有「本世界的最后一层」才算通关：第一层 5F / 第二层 10F。
 		# 第二层结尾只是走出地牢，第三层（11~15F）以后再接。
 		if GameState.world >= 3:
@@ -2243,7 +2251,7 @@ func _show_clear_panel() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	panel.add_child(vbox)
 	var title := Label.new()
-	title.text = "%dF 通关" % GameState.level
+	title.text = ("章节练习 · %dF" % GameState.level) if last_run_practice else ("%dF 通关" % GameState.level)
 	title.add_theme_font_size_override("font_size", 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
@@ -2318,7 +2326,7 @@ func _show_clear_panel() -> void:
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(detail)
-	if GameState.is_last_level_of_world():
+	if GameState.is_last_level_of_world() and not last_run_practice:
 		var end_tex: Texture2D = load("res://art/cutscene/ending_placeholder.png") if ResourceLoader.exists("res://art/cutscene/ending_placeholder.png") else null
 		if end_tex != null:
 			var art := TextureRect.new()
@@ -2341,7 +2349,18 @@ func _show_clear_panel() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_child(row)
-	if not GameState.is_last_level_of_world():
+	if last_run_practice:
+		var again := Button.new()
+		again.text = "再练一次"
+		again.custom_minimum_size = Vector2(140, 40)
+		again.pressed.connect(_retry_practice)
+		row.add_child(again)
+		var practice_map := Button.new()
+		practice_map.text = "返回章节地图"
+		practice_map.custom_minimum_size = Vector2(150, 40)
+		practice_map.pressed.connect(func(): _return_to_chapter_map(clear_layer, GameState.world))
+		row.add_child(practice_map)
+	elif not GameState.is_last_level_of_world():
 		var next := Button.new()
 		next.text = "继续下一层（上楼）"
 		next.custom_minimum_size = Vector2(170, 40)
@@ -2363,6 +2382,19 @@ func _show_clear_panel() -> void:
 	menu.custom_minimum_size = Vector2(130, 40)
 	menu.pressed.connect(_leave_clear_to_menu)
 	row.add_child(menu)
+
+func _retry_practice() -> void:
+	var lv := GameState.level
+	if clear_layer != null and is_instance_valid(clear_layer):
+		_pop_modal(clear_layer)
+		clear_layer = null
+	GameState.warnings = 0
+	GameState.study = 0.0
+	GameState.emptiness = 50.0
+	GameState.seed_value = randi()
+	GameState.run_state = GameState.RunState.EXPLORING
+	_start_level(lv, true)
+	hud.toast("再练一次：第 %d 层（只刷新星级与最佳成绩）" % lv)
 
 func _begin_ascend() -> void:
 	if transitioning:
@@ -2434,14 +2466,17 @@ func _obstacle_ahead(p: Vector2) -> bool:
 			return true
 	return map.door_blocks_point(p)
 
+func _clear_advances_mainline() -> bool:
+	return not last_run_practice and not GameState.is_last_level_of_world()
+
 func _leave_clear_to_menu() -> void:
 	if transitioning:
 		return
-	if not GameState.is_last_level_of_world():
+	if _clear_advances_mainline():
 		GameState.set_level(GameState.level + 1)
 		GameState.warnings = 0
 		GameState.emptiness = maxf(40.0, GameState.emptiness)
-	elif GameState.world >= 3:
+	elif GameState.world >= 3 and not last_run_practice:
 		GameState.game_cleared = true
 	SaveManager.save_run()
 	if clear_layer != null and is_instance_valid(clear_layer):
@@ -2833,6 +2868,217 @@ func _show_pause_menu() -> void:
 	layer.add_child(menu)
 
 ## 图鉴 / 回看：先把“重历开场”收进来；结局回看等结局记录接入后再解锁。
+## 档案管理：3 个横向大卡。空档可新建，已有档可读取 / 覆盖重开 / 删除。
+## 读取与新建都会直接进入关卡；覆盖和删除必须先过确认框。
+func _show_archives(new_game_mode := false) -> void:
+	for m in modal_stack:
+		if is_instance_valid(m) and m.has_meta("archives"):
+			return
+	var layer := CanvasLayer.new()
+	layer.set_meta("archives", true)
+	_push_modal(layer)
+	var close_archives := func() -> void: _pop_modal(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.78)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.apply(center)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(780, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.COL_PANEL_BORDER, UiTheme.COL_PANEL_BG, 3))
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	panel.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "新建档案" if new_game_mode else "档案管理"
+	title.add_theme_font_size_override("font_size", 30)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+	var tip := Label.new()
+	tip.text = "3 个档案位 · 每个档案独立记录楼层、星级、剧情与结局"
+	tip.add_theme_font_size_override("font_size", 12)
+	tip.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(tip)
+	vbox.add_child(HSeparator.new())
+
+	var cards := HBoxContainer.new()
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.add_theme_constant_override("separation", 12)
+	vbox.add_child(cards)
+
+	for slot in range(1, SaveManager.SLOT_COUNT + 1):
+		var info: Dictionary = SaveManager.slot_summary(slot)
+		var exists := bool(info.get("exists", false))
+		var is_active := exists and slot == SaveManager.active_slot
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(230, 250)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var accent := UiTheme.COL_GOLD if is_active else (UiTheme.COL_GREEN if exists else UiTheme.COL_TEXT_DIM)
+		card.add_theme_stylebox_override("panel", UiTheme.panel_style(accent, Color(0.10, 0.08, 0.14, 0.98), 2))
+		cards.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		card.add_child(cv)
+
+		var name_lbl := Label.new()
+		name_lbl.text = "档案 %d%s" % [slot, " · 当前" if is_active else ""]
+		name_lbl.add_theme_font_size_override("font_size", 20)
+		name_lbl.add_theme_color_override("font_color", accent)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cv.add_child(name_lbl)
+
+		var status_lbl := Label.new()
+		status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.custom_minimum_size = Vector2(200, 108)
+		status_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if exists:
+			status_lbl.text = "第 %d 层 · %s\n★ %d　最高 %d★\n通关进度 %dF\n游玩 %s%s" % [
+				int(info.get("level", 1)), String(info.get("world_title", "")),
+				int(info.get("stars", 0)), int(info.get("best_stars", 0)),
+				int(info.get("max_cleared_level", 1)),
+				_format_time(float(info.get("play_time", 0.0))),
+				"\n已通关" if bool(info.get("cleared", false)) else ""]
+			status_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+		else:
+			status_lbl.text = "空档位\n\n新建后从 1F 开始"
+			status_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		status_lbl.add_theme_font_size_override("font_size", 13)
+		cv.add_child(status_lbl)
+
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cv.add_child(spacer)
+
+		if exists:
+			var load_btn := Button.new()
+			load_btn.text = "读取并继续"
+			load_btn.custom_minimum_size = Vector2(0, 36)
+			load_btn.pressed.connect(func(): _load_slot_and_play(slot))
+			cv.add_child(load_btn)
+
+			var overwrite := Button.new()
+			overwrite.text = "覆盖重开"
+			overwrite.custom_minimum_size = Vector2(0, 32)
+			overwrite.add_theme_font_size_override("font_size", 13)
+			overwrite.pressed.connect(func(): _confirm_overwrite_slot(layer, slot, info))
+			cv.add_child(overwrite)
+
+			var del := Button.new()
+			del.text = "删除"
+			del.custom_minimum_size = Vector2(0, 32)
+			del.add_theme_font_size_override("font_size", 13)
+			del.add_theme_color_override("font_color", UiTheme.COL_RED)
+			del.pressed.connect(func(): _confirm_delete_slot(layer, slot, info))
+			cv.add_child(del)
+		else:
+			var new_btn := Button.new()
+			new_btn.text = "新建档案"
+			new_btn.custom_minimum_size = Vector2(0, 40)
+			new_btn.add_theme_stylebox_override("normal", UiTheme.accent_button_style(UiTheme.COL_GREEN))
+			new_btn.add_theme_stylebox_override("hover", UiTheme.accent_button_style(UiTheme.COL_GREEN, true))
+			new_btn.pressed.connect(func(): _start_new_profile(slot))
+			cv.add_child(new_btn)
+
+	vbox.add_child(HSeparator.new())
+	var back := _menu_button("返回", UiTheme.COL_CYAN, false, close_archives)
+	vbox.add_child(back)
+
+func _confirm_overwrite_slot(archive_layer: CanvasLayer, slot: int, info: Dictionary) -> void:
+	var body := "在档案 %d 新建游戏会清空该档的楼层、星级、商店升级与剧情进度。\n\n当前：第 %d 层 · ★ %d\n此操作不可撤销。" % [
+		slot, int(info.get("level", 1)), int(info.get("stars", 0))]
+	_confirm("覆盖档案 %d？" % slot, body, "覆盖并重开", func():
+		_pop_modal(archive_layer)
+		_start_new_profile(slot))
+
+func _confirm_delete_slot(archive_layer: CanvasLayer, slot: int, info: Dictionary) -> void:
+	var body := "确定删除档案 %d？\n\n第 %d 层 · ★ %d · 通关进度 %dF\n删除后无法恢复。" % [
+		slot, int(info.get("level", 1)), int(info.get("stars", 0)), int(info.get("max_cleared_level", 1))]
+	_confirm("删除档案 %d？" % slot, body, "删除", func():
+		SaveManager.delete_slot(slot)
+		if SaveManager.active_slot == slot:
+			SaveManager.select_latest_slot()
+		_pop_modal(archive_layer)
+		_show_archives(false))
+
+## 通用确认框：叠在当前弹窗上，确认后先关自己再执行回调。
+func _confirm(title_text: String, body_text: String, yes_text: String, on_yes: Callable) -> void:
+	var layer := CanvasLayer.new()
+	_push_modal(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.apply(center)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(430, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(UiTheme.COL_RED, UiTheme.COL_PANEL_BG, 3))
+	center.add_child(panel)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	panel.add_child(vbox)
+	var title := Label.new()
+	title.text = title_text
+	title.add_theme_font_size_override("font_size", 22)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+	var body := Label.new()
+	body.text = body_text
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(390, 0)
+	body.add_theme_font_size_override("font_size", 13)
+	body.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	vbox.add_child(row)
+	var cancel := Button.new()
+	cancel.text = "取消"
+	cancel.custom_minimum_size = Vector2(0, 42)
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cancel.pressed.connect(func(): _pop_modal(layer))
+	row.add_child(cancel)
+	var yes := Button.new()
+	yes.text = yes_text
+	yes.custom_minimum_size = Vector2(0, 42)
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	yes.add_theme_stylebox_override("normal", UiTheme.accent_button_style(UiTheme.COL_RED))
+	yes.add_theme_stylebox_override("hover", UiTheme.accent_button_style(UiTheme.COL_RED, true))
+	yes.pressed.connect(func():
+		_pop_modal(layer)
+		on_yes.call())
+	row.add_child(yes)
+
+func _load_slot_and_play(slot: int) -> void:
+	SaveManager.select_slot(slot)
+	if not SaveManager.load_run():
+		hud.toast("档案 %d 读取失败" % slot)
+		return
+	_close_all_modals()
+	menu_layer = null
+	GameState.run_state = GameState.RunState.EXPLORING
+	_setup_level()
+	hud.toast("已读取档案 %d · 第 %d 层" % [slot, GameState.level])
+
+func _start_new_profile(slot: int) -> void:
+	SaveManager.select_slot(slot)
+	GameState.reset_profile()
+	SaveManager.save_run()
+	_close_all_modals()
+	menu_layer = null
+	_start_level(1, false)
+	hud.toast("档案 %d：从 1F 重新开始" % slot)
+
 func _show_archive_menu() -> void:
 	for m in modal_stack:
 		if is_instance_valid(m) and m.has_meta("archive"):
@@ -3017,7 +3263,20 @@ func _import_bank() -> void:
 	add_child(dialog)
 	dialog.popup_centered()
 
+func _ensure_active_profile() -> bool:
+	if not SaveManager.has_any_save():
+		return false
+	if not SaveManager.has_save():
+		SaveManager.select_latest_slot()
+	return SaveManager.has_save()
+
 func _show_menu() -> void:
+	# 主菜单展示最近档案的星级/背景；只读数据，不改动磁盘。
+	if SaveManager.has_any_save():
+		if not SaveManager.has_save():
+			SaveManager.select_latest_slot()
+		if SaveManager.load_run():
+			GameState.run_state = GameState.RunState.MENU
 	if GameState.tutorial_active:
 		_abort_tutorial()
 	if menu_layer != null and is_instance_valid(menu_layer):
@@ -3073,34 +3332,53 @@ func _show_menu() -> void:
 	buttons.add_theme_constant_override("separation", 9)
 	vbox.add_child(buttons)
 	var menu_buttons: Array[Button] = []
-	var has_save := SaveManager.has_save()
+	var has_save := SaveManager.has_any_save()
 
 	# 主按钮：有档案时“继续游戏”，没有档案时“新游戏”。
 	if has_save:
 		var load_btn := _menu_button("继续游戏", UiTheme.COL_GOLD, true, func():
-			if SaveManager.load_run():
+			if _ensure_active_profile() and SaveManager.load_run():
 				_pop_modal(menu_layer)
 				menu_layer = null
+				GameState.run_state = GameState.RunState.EXPLORING
 				_setup_level()
-				hud.toast("已读取存档 · 第 %d 层" % GameState.level))
+				hud.toast("已读取档案 %d · 第 %d 层" % [SaveManager.active_slot, GameState.level]))
 		buttons.add_child(load_btn)
 		menu_buttons.append(load_btn)
+
+		var new_btn := _menu_button("新游戏", UiTheme.COL_GREEN, false, func(): _show_archives(true))
+		buttons.add_child(new_btn)
+		menu_buttons.append(new_btn)
 	else:
-		var start := _menu_button("新游戏", UiTheme.COL_GOLD, true, func(): _show_level_select())
+		var start := _menu_button("新游戏", UiTheme.COL_GOLD, true, func(): _show_archives(true))
 		buttons.add_child(start)
 		menu_buttons.append(start)
 
-	var map_btn := _menu_button("章节地图", UiTheme.COL_CYAN, false, func(): _show_level_select())
+	var map_btn := _menu_button("章节地图", UiTheme.COL_CYAN, false, func():
+		if not _ensure_active_profile():
+			hud.toast("还没有档案——先新建一个")
+			_show_archives(true)
+			return
+		_show_level_select())
 	buttons.add_child(map_btn)
 	menu_buttons.append(map_btn)
 
-	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func(): _show_shop())
+	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func():
+		if not _ensure_active_profile():
+			hud.toast("还没有档案——先新建一个")
+			_show_archives(true)
+			return
+		_show_shop())
 	buttons.add_child(shop_btn)
 	menu_buttons.append(shop_btn)
 
-	var archive_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func(): _show_archive_menu())
+	var archive_btn := _menu_button("档案管理", UiTheme.COL_PURPLE, false, func(): _show_archives(false))
 	buttons.add_child(archive_btn)
 	menu_buttons.append(archive_btn)
+
+	var look_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func(): _show_archive_menu())
+	buttons.add_child(look_btn)
+	menu_buttons.append(look_btn)
 
 	var settings_btn := _menu_button("设置", UiTheme.COL_CYAN, false, func(): SettingsUi.open(self))
 	buttons.add_child(settings_btn)
@@ -3405,9 +3683,10 @@ func _world_unlocked(p_world: int) -> bool:
 
 func _on_level_card_pressed(lv: int) -> void:
 	AudioManager.kick()
+	var practice: bool = lv < GameState.max_cleared_level or GameState.star_best(lv) > 0
 	_close_all_modals()
 	menu_layer = null
-	_start_level(lv)
+	_start_level(lv, practice)
 	# 关卡里不再弹任何「系统/广播」弹窗（操作说明只在新手关，剧情提示也不打断节奏）
 	# 文本仍在 scripts/dialogue_db.gd，想改成 toast 随时可以接回来
 

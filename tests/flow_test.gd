@@ -654,6 +654,7 @@ func _ready() -> void:
 	GameState.stars = 0
 	GameState.level_stars.clear()
 	GameState.upgrades.clear()
+	SaveManager.select_slot(1)
 	var base1: float = GameState.star_base_time(1)
 	_check(GameState.evaluate_stars(1, base1, 0, 10, 10, 60.0) == 3, "3 stars: fast + clean + accurate", failures)
 	_check(GameState.evaluate_stars(1, base1 * 1.2, 1, 10, 7, 150.0) == 2, "2 stars: ok time + 1 catch", failures)
@@ -701,6 +702,21 @@ func _ready() -> void:
 	_check(SaveManager.load_run() and GameState.inventory_item_id(0) == "coffee" and GameState.inventory_item_count(0) == 1, "save: slot inventory round-trips", failures)
 	var legacy_inv_ok: bool = SaveManager.load_json_string(JSON.stringify({"version": 2, "level": 1, "inventory": ["smoke", "notes"]}))
 	_check(legacy_inv_ok and GameState.inventory_item_id(0) == "smoke" and GameState.inventory.size() == 2, "save: v2 string inventory migrates to slots", failures)
+	# 档案位：2 号档写入/摘要/切回/删除
+	SaveManager.select_slot(2)
+	_check(SaveManager.save_run(), "save: slot 2 write", failures)
+	var sum2: Dictionary = SaveManager.slot_summary(2)
+	_check(bool(sum2.get("exists", false)) and int(sum2.get("level", 0)) == GameState.level, "save: slot summary level (%s)" % str(sum2), failures)
+	SaveManager.select_slot(1)
+	_check(SaveManager.load_run(), "save: slot 1 stays readable after slot 2", failures)
+	SaveManager.delete_slot(2)
+	_check(not SaveManager.has_slot_save(2), "save: slot 2 deleted", failures)
+	# 章节练习不推进主线
+	GameState.set_level(1)
+	inst.last_run_practice = true
+	_check(not inst._clear_advances_mainline(), "practice: clear does not advance mainline", failures)
+	inst.last_run_practice = false
+	_check(inst._clear_advances_mainline(), "practice: normal clear advances mainline", failures)
 	if not OS.has_feature("web"):
 		var corrupt := FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE)
 		corrupt.store_string("{broken")

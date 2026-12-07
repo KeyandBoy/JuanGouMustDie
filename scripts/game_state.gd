@@ -198,6 +198,8 @@ var explored_rooms := 0
 var story_flags: Dictionary = {}
 var play_time := 0.0
 var tutorial_active := false
+## 章节练习：重进已通关楼层。只刷新星级/最佳成绩，不推进主线、不改结局。
+var practice_mode := false
 
 func _ready() -> void:
 	randomize()
@@ -287,6 +289,7 @@ func restore_contamination(amount: float) -> void:
 func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"]) -> void:
 	grade_id = p_grade
 	subjects = p_subjects
+	practice_mode = false
 	for k in story_flags.keys():
 		if String(k).begins_with("dlg_lv_"):
 			story_flags.erase(k)
@@ -329,6 +332,39 @@ func _reset_level_stats() -> void:
 	items_collected = 0
 	intel_found = 0
 	explored_rooms = 0
+
+## 新档案：清空所有元进度（星级、解锁、商店升级、剧情旗标、结局记录）。
+## 只重置 GameState；调用方随后走 _start_level(1)。
+func reset_profile() -> void:
+	stars = 0
+	level_stars.clear()
+	level_best.clear()
+	max_cleared_level = 1
+	upgrades.clear()
+	story_flags.clear()
+	play_time = 0.0
+	game_cleared = false
+	tyrant_intro_seen = false
+	questions_answered = 0
+	quiz_correct = 0
+	inventory.clear()
+	items.clear()
+	abilities.clear()
+	active_effects.clear()
+	wrong_questions.clear()
+	residual_pages = 0
+	hint_tokens = 0
+	warnings = 0
+	emptiness = 50.0
+	contamination = 0.0
+	notebook_fuel = NOTEBOOK_FUEL_MAX
+	study = 0.0
+	practice_mode = false
+	_reset_level_stats()
+	set_level(1)
+	run_state = RunState.MENU
+	stars_changed.emit()
+	inventory_changed.emit()
 
 func begin_next_level() -> void:
 	if level >= MAX_LEVEL:
