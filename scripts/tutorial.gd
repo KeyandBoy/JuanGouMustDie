@@ -93,7 +93,7 @@ func _enter_step() -> void:
 			_hud_task("任务 1/7 · 跟着黄色标记走（WASD）")
 			marker = _classroom_point()
 			_say([
-				{"speaker": "系统", "text": "WASD 移动，Shift 闪避，F 学习/答题，E 开门。"},
+				{"speaker": "系统", "text": "WASD 移动，Shift 冲刺，F 学习/答题，E 开门。"},
 				{"speaker": "系统", "text": "R/T/Y 使用背包道具，ESC 暂停。活下去，然后往上爬。"},
 				{"speaker": "广播", "text": "喂。"},
 				{"speaker": "广播", "text": "听得到吗？"},
@@ -125,10 +125,10 @@ func _enter_step() -> void:
 				marker = classroom_door.position
 			_say([{"speaker": "广播", "text": "门不开？靠近，按 E。别拿身子硬撞。"}], Callable())
 		4:
-			_hud_task("任务 5/7 · 按 Shift 闪避一次")
+			_hud_task("任务 5/7 · 按 Shift 冲刺一次")
 			marker = _classroom_point()
 			GameState.dash_energy = GameState.dash_max_value()
-			_say([{"speaker": "广播", "text": "Shift 闪避。左上角是冲刺条，用完会慢慢回，别乱按。"}], Callable())
+			_say([{"speaker": "广播", "text": "按 Shift 冲刺。冲刺能量会随时间恢复，用完后稍等片刻再冲。"}], Callable())
 		5:
 			_hud_task("任务 6/7 · 避开红色视野，到走廊尽头")
 			_spawn_tyrant()

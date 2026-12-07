@@ -177,7 +177,7 @@ func _ready() -> void:
 	study_bar.add_theme_stylebox_override("fill", _fill(UiTheme.COL_ACCENT))
 	goal_row.add_child(study_bar)
 
-	# 完整模式：详细成绩 + 闪避条
+	# 冲刺能量：精简/完整模式都显示；充能与消耗由玩家移动逻辑驱动。
 	detail_label = Label.new()
 	detail_label.add_theme_font_size_override("font_size", 12)
 	detail_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
@@ -187,10 +187,10 @@ func _ready() -> void:
 	dash_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(dash_row)
 	var dash_cap := Label.new()
-	dash_cap.text = "闪避"
+	dash_cap.text = "冲刺能量"
 	dash_cap.add_theme_font_size_override("font_size", 12)
-	dash_cap.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	dash_cap.custom_minimum_size = Vector2(96, 0)
+	dash_cap.add_theme_color_override("font_color", UiTheme.COL_CYAN)
+	dash_cap.custom_minimum_size = Vector2(76, 0)
 	dash_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dash_row.add_child(dash_cap)
 	dash_bar = ProgressBar.new()
@@ -727,7 +727,7 @@ func _apply_density() -> void:
 	if detail_label != null:
 		detail_label.visible = not quiz_mode and not compact_mode
 	if dash_row != null:
-		dash_row.visible = not quiz_mode and not compact_mode
+		dash_row.visible = not quiz_mode
 
 ## 答题状态：收起次要信息，把楼层目标压成一行；生存状态和道具栏保持。
 func set_quiz_mode(on: bool) -> void:

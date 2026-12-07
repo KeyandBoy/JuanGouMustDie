@@ -613,6 +613,16 @@ func _ready() -> void:
 	GameState.warnings = 0
 	inst.player.stun_timer = 0.0
 
+	inst.hud.quiz_mode = false
+	inst.hud._apply_density()
+	_check(inst.hud.dash_row.visible, "sprint energy bar stays visible in compact HUD", failures)
+	_check(inst.hud.dash_row.get_child(0).text == "冲刺能量", "sprint bar has clear charge label", failures)
+	inst.hud.quiz_mode = true
+	inst.hud._apply_density()
+	_check(not inst.hud.dash_row.visible, "sprint energy bar hides during quiz", failures)
+	inst.hud.quiz_mode = false
+	inst.hud._apply_density()
+
 	GameState.dash_energy = 100.0
 	inst.player.dashing = false
 	inst.player._start_dash()

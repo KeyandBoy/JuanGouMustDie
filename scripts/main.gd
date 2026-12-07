@@ -1535,7 +1535,7 @@ func _update_prompt() -> void:
 		var eff := 1.0
 		if map != null:
 			eff = map.study_efficiency_at(player.position)
-		hud.set_prompt("按 F 学习（效率 %.2f 倍）· Shift 闪避 · WASD 移动 · ESC 菜单" % eff)
+		hud.set_prompt("按 F 学习（效率 %.2f 倍）· Shift 冲刺 · WASD 移动 · ESC 菜单" % eff)
 
 func _on_player_interact() -> void:
 	if GameState.run_state == GameState.RunState.QUIZ:
