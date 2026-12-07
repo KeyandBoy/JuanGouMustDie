@@ -1,8 +1,7 @@
 shader_type canvas_item;
 
-// 探索遮罩：R 通道 = 「当前所在区域」标记，A = 基础暗度。
-// 先对整张遮罩做两圈帐篷模糊（边界柔和），再按玩家位置叠一个圆形照明，
-// 所以点亮区域是「以玩家为圆心的光」，不是房间形状的方块。
+// 探索遮罩：R=当前房间，G=走廊/门洞，A=基础暗度。
+// 当前房间整体显现；走廊则让圆形光照随玩家移动，不受走廊程序分段限制。
 
 uniform vec4 mask_color : source_color = vec4(0.035, 0.042, 0.058, 1.0);
 uniform vec2 map_cells = vec2(1.0, 1.0);
@@ -23,10 +22,10 @@ void fragment() {
 		+ texture(TEXTURE, UV + vec2(0.0, 2.0 * t.y)) + texture(TEXTURE, UV - vec2(0.0, 2.0 * t.y))) * 0.8;
 	c /= 19.2;
 
-	// 圆形照明只作用在「当前区域」内：c.r 是当前区域标记，模糊后在墙边自然淡出
-	float cur = smoothstep(0.25, 0.75, c.r);
+	float current_room = smoothstep(0.25, 0.75, c.r);
+	float corridor = smoothstep(0.25, 0.75, c.g);
 	vec2 p = UV * map_cells;
 	float lit = 1.0 - smoothstep(light_radius, light_radius + light_soft, distance(p, light_center));
-	lit *= cur;
+	lit = max(current_room, lit * corridor);
 	COLOR = vec4(mask_color.rgb, c.a * (1.0 - lit));
 }

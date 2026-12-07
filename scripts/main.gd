@@ -50,8 +50,9 @@ const HELL_ROLES := {
 	14: ["grotesque", "puppet", "slime", "minotaur"],
 	15: ["skeleton", "zombie", "puppet", "minotaur", "grotesque", "slime", "slime"],
 }
-## 镜头以房间中心为准，最多把镜头从房间中心往玩家方向拉这么多（视口半宽/半高的比例）
-const CAMERA_PLAYER_MAX_OFF := 0.26
+const CAMERA_ROOM_MIN_ZOOM := 0.55
+const CAMERA_ROOM_PADDING := Vector2(180.0, 140.0)
+const CAMERA_ROOM_EXIT_MARGIN := 18.0
 ## 镜头边界就用地图矩形（四周已经补了 MAP_PAD 格实体，不会露出空白）
 const CAMERA_LIMIT_MARGIN := 0.0
 
@@ -138,6 +139,9 @@ var auto_study_timer := 0.0
 var sprint_noise_timer := 0.0
 var camera_zoom_base := 1.0
 var zoom_tween: Tween
+var _camera_room_index := -1
+var _camera_mode_key := ""
+var _camera_zoom_tween: Tween
 var end_panel_shown := false
 var study_hunt_timer := 0.0
 var mark_drift_timer := 0.0
@@ -334,6 +338,10 @@ func _build_world() -> void:
 	add_child(camera)
 	camera_zoom_base = _zoom_for_map()
 	camera.zoom = Vector2(camera_zoom_base, camera_zoom_base)
+	if _camera_zoom_tween != null and _camera_zoom_tween.is_valid():
+		_camera_zoom_tween.kill()
+	_camera_room_index = -1
+	_camera_mode_key = ""
 	_apply_camera_limits()
 	camera.global_position = player.global_position
 
@@ -729,25 +737,42 @@ func _apply_camera_limits() -> void:
 	camera.limit_top = int(map.world_rect.position.y - m)
 	camera.limit_bottom = int(map.world_rect.end.y + m)
 
-## 镜头：以「当前房间 / 走廊段」的中心为准（房间居中），
-## 但镜头与玩家的距离不超过视口的 CAMERA_PLAYER_MAX_OFF，保证玩家不会被甩到屏幕角落。
+## 房间：完整取景并以房间中心为锚点；走廊：主角固定在画面中心。
+## 两种模式只在空间类别变化时调整缩放，位置由 Camera2D 平滑追踪。
 func _camera_follow() -> void:
 	if camera == null or player == null or not is_instance_valid(player):
 		return
-	var vs := get_viewport().get_visible_rect().size
-	var zx := maxf(camera.zoom.x, 0.01)
-	var zy := maxf(camera.zoom.y, 0.01)
-	var half := Vector2(vs.x * 0.5 / zx, vs.y * 0.5 / zy)
 	var p: Vector2 = player.global_position
 	var t: Vector2 = p
-	if map != null and is_instance_valid(map):
-		var zc: Vector2 = map.zone_center_at(p)
-		if zc != Vector2.INF:
-			t = zc
-	var max_off := half * CAMERA_PLAYER_MAX_OFF
-	t.x = clampf(t.x, p.x - max_off.x, p.x + max_off.x)
-	t.y = clampf(t.y, p.y - max_off.y, p.y + max_off.y)
+	var room_index := -1
+	if not GameState.tutorial_active and map != null and is_instance_valid(map):
+		room_index = map.room_index_at(p)
+		# 门槛附近保留当前房间模式一小段距离，避免跨边界时镜头反复切换。
+		if room_index < 0 and _camera_room_index >= 0 and _camera_room_index < map.rooms.size():
+			if map.rooms[_camera_room_index].grow(CAMERA_ROOM_EXIT_MARGIN).has_point(p):
+				room_index = _camera_room_index
+	if room_index >= 0:
+		t = map.rooms[room_index].get_center()
+	_camera_room_index = room_index
+
+	var mode_key := "room:%d" % room_index if room_index >= 0 else "follow"
+	if mode_key != _camera_mode_key:
+		_camera_mode_key = mode_key
+		var target_zoom := camera_zoom_base
+		if room_index >= 0:
+			target_zoom = _camera_fit_zoom(map.rooms[room_index])
+		if _camera_zoom_tween != null and _camera_zoom_tween.is_valid():
+			_camera_zoom_tween.kill()
+		_camera_zoom_tween = create_tween()
+		_camera_zoom_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		_camera_zoom_tween.tween_property(camera, "zoom", Vector2(target_zoom, target_zoom), 0.32)
 	camera.global_position = t
+
+func _camera_fit_zoom(room: Rect2) -> float:
+	var view := get_viewport().get_visible_rect().size - CAMERA_ROOM_PADDING
+	var fit_x := view.x / maxf(room.size.x, 1.0)
+	var fit_y := view.y / maxf(room.size.y, 1.0)
+	return clampf(minf(camera_zoom_base, minf(fit_x, fit_y)), CAMERA_ROOM_MIN_ZOOM, camera_zoom_base)
 
 func _setup_level(p_spawn_random := false) -> void:
 	_close_all_modals()
@@ -1784,10 +1809,11 @@ func _pop_caught_numbers() -> void:
 	hud.pop_number(player.global_position + Vector2(0.0, -34.0), "警告 -1", "warn")
 	hud.pop_number(player.global_position + Vector2(0.0, -62.0), "理智 -6", "loss")
 
-func _punish_effect(by: Node2D) -> void:
-	if breath != null:
+func _punish_effect(by: Node2D, tyrant_impact := false) -> void:
+	if breath != null and not tyrant_impact:
 		breath.notify_hurt()
-	AudioManager.play_caught("", by)
+	if not tyrant_impact:
+		AudioManager.play_caught("", by)
 	if player != null:
 		Fx.shake(self, 2)
 		Fx.sprite_flash(player.sprite)
@@ -1797,46 +1823,60 @@ func _punish_effect(by: Node2D) -> void:
 	add_child(layer)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	UiTheme.apply(root)
-	var flash := ColorRect.new()
-	flash.color = Color(0.55, 0.02, 0.02, 0.0)
-	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(flash)
-	var vt := create_tween()
-	vt.tween_property(flash, "color:a", 0.42, 0.12)
-	vt.tween_property(flash, "color:a", 0.12, 0.6)
-	var vs: Vector2 = get_viewport().get_visible_rect().size
-	var center := Vector2(vs.x * 0.5, vs.y * 0.46)
-	for i in 16:
-		var line := Line2D.new()
-		var ang := TAU * float(i) / 16.0 + randf_range(-0.12, 0.12)
-		line.width = randf_range(3.0, 9.0)
-		line.default_color = Color(0.85, 0.08, 0.06, 0.9)
-		line.points = PackedVector2Array([center + Vector2(cos(ang), sin(ang)) * randf_range(90.0, 130.0), center + Vector2(cos(ang), sin(ang)) * randf_range(320.0, 460.0)])
-		root.add_child(line)
-		var lt := create_tween()
-		lt.tween_property(line, "modulate:a", 0.0, 0.55)
-	var burst := Label.new()
-	burst.text = "被抓！"
-	burst.add_theme_font_size_override("font_size", 92)
-	burst.add_theme_color_override("font_color", Color(0.95, 0.12, 0.1))
-	burst.add_theme_color_override("font_outline_color", Color(0.1, 0.0, 0.0))
-	burst.add_theme_constant_override("outline_size", 12)
-	burst.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	burst.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	burst.set_anchors_preset(Control.PRESET_FULL_RECT)
-	burst.scale = Vector2(2.4, 2.4)
-	burst.pivot_offset = Vector2(vs.x * 0.5, vs.y * 0.46)
-	burst.modulate.a = 0.0
-	root.add_child(burst)
-	var bt := create_tween()
-	bt.tween_property(burst, "modulate:a", 1.0, 0.08)
-	bt.parallel().tween_property(burst, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	bt.tween_interval(0.3)
-	bt.parallel().tween_property(burst, "modulate:a", 0.0, 0.3)
-	bt.tween_property(root, "modulate:a", 0.0, 0.3)
-	bt.tween_callback(layer.queue_free)
+	var shade := ColorRect.new()
+	shade.color = Color(0.16, 0.018, 0.025, 0.0)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+
+	var card := PanelContainer.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.offset_left = -220
+	card.offset_top = -74
+	card.offset_right = 220
+	card.offset_bottom = 74
+	card.add_theme_stylebox_override(
+		"panel",
+		UiTheme.panel_style(Color(0.70, 0.20, 0.23), Color(0.035, 0.025, 0.035, 0.94), 2))
+	card.pivot_offset = Vector2(220, 74)
+	card.scale = Vector2(0.96, 0.96)
+	card.modulate.a = 0.0
+	root.add_child(card)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 5)
+	card.add_child(content)
+	var overline := Label.new()
+	overline.text = "警 戒 记 录  /  INCIDENT"
+	overline.add_theme_font_size_override("font_size", 11)
+	overline.add_theme_color_override("font_color", Color(0.72, 0.48, 0.48))
+	overline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(overline)
+	var headline := Label.new()
+	headline.text = "被撞飞" if tyrant_impact else "被发现"
+	headline.add_theme_font_size_override("font_size", 36)
+	headline.add_theme_color_override("font_color", Color(0.92, 0.34, 0.34))
+	headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(headline)
+	var source := "暴君近身冲撞    ·    眩晕 1.5 秒" if tyrant_impact else (
+		"暴君锁定了你" if by != null and is_instance_valid(by) and by.is_in_group("tyrants") else "巡查者发现了你")
+	var detail := Label.new()
+	detail.text = source if tyrant_impact else "%s    ·    警告 +1    ·    理智 -6" % source
+	detail.add_theme_font_size_override("font_size", 14)
+	detail.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(detail)
+
+	# 总演出约 0.78 秒：一次柔和压暗 + 信息卡收束，不用全屏红闪/尖刺遮挡。
+	var tw := create_tween()
+	tw.tween_property(shade, "color:a", 0.25, 0.08)
+	tw.parallel().tween_property(card, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(card, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.28)
+	tw.tween_property(root, "modulate:a", 0.0, 0.26)
+	tw.tween_callback(layer.queue_free)
 
 func _on_player_caught(by: Node2D) -> void:
 	if player != null and player.is_dodging():
@@ -1952,12 +1992,7 @@ func _on_tyrant_hit() -> void:
 		quiz.close()
 	_stop_study()
 	hud.toast("暴君抓住了你！眩晕 1.5 秒，赶紧拉开距离！")
-	Fx.shake(self, 2)
-	if player != null:
-		Fx.sprite_flash(player.sprite)
-		if hud != null:
-			hud.pop_number(player.global_position + Vector2(0.0, -34.0), "被撞飞", "warn")
-	Fx.hitstop(3)
+	_punish_effect(tyrant, true)
 
 func _shake_camera(amount: float, duration: float) -> void:
 	if camera == null:
@@ -3532,8 +3567,9 @@ func _show_level_select(p_world: int = 0) -> void:
 	UiTheme.apply(center)
 	layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(620, 0)
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style())
+	panel.custom_minimum_size = Vector2(760, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(
+		UiTheme.get_button_color(world - 1), Color(0.035, 0.035, 0.048, 0.97), 3))
 	center.add_child(panel)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 14)
@@ -3629,14 +3665,33 @@ func _show_level_select(p_world: int = 0) -> void:
 	vbox.add_child(tip)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 360)
+	scroll.custom_minimum_size = Vector2(0, 370)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(scroll)
+	var building := PanelContainer.new()
+	building.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var building_style := UiTheme.panel_style(
+		UiTheme.get_button_color(world - 1), Color(0.025, 0.032, 0.038, 0.96), 3)
+	building_style.content_margin_left = 10
+	building_style.content_margin_right = 10
+	building_style.content_margin_top = 10
+	building_style.content_margin_bottom = 10
+	building.add_theme_stylebox_override("panel", building_style)
+	scroll.add_child(building)
+	var building_column := VBoxContainer.new()
+	building_column.add_theme_constant_override("separation", 7)
+	building.add_child(building_column)
+	var building_sign := Label.new()
+	building_sign.text = "▰  %s  /  楼层剖面  ▰" % String(GameState.WORLD_NAMES.get(world, "教学楼"))
+	building_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	building_sign.add_theme_font_size_override("font_size", 13)
+	building_sign.add_theme_color_override("font_color", UiTheme.get_button_color(world - 1))
+	building_column.add_child(building_sign)
 	var floors := VBoxContainer.new()
 	floors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	floors.add_theme_constant_override("separation", 8)
-	scroll.add_child(floors)
+	building_column.add_child(floors)
 	var card_nodes: Array[Control] = []
 	var focus_row: Control = null
 	var focus_btn: Button = null

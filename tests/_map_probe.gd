@@ -30,8 +30,10 @@ func _ready() -> void:
 	var zoom: float = inst.camera.zoom.x
 	var screen_cells: float = design.x / (20.0 * zoom)
 	_check(map.gw >= 55 and map.gh >= 40, "map is continuous and big (%dx%d cells)" % [map.gw, map.gh], failures)
-	_check(screen_cells >= 62.0 and screen_cells <= 92.0, "one screen ~70-85 cells wide (%.0f)" % screen_cells, failures)
-	_check(is_equal_approx(zoom, 0.95), "camera zoom fixed at 0.95 (%.2f)" % zoom, failures)
+	_check(screen_cells >= 62.0 and screen_cells <= 110.0,
+		"room-fit zoom keeps a readable view (%.0f cells wide)" % screen_cells, failures)
+	_check(zoom >= inst.CAMERA_ROOM_MIN_ZOOM and zoom <= inst.camera_zoom_base,
+		"camera zoom dynamically fits current room (%.2f)" % zoom, failures)
 	_check(map.is_connected_plan(), "every room reachable from exit", failures)
 
 	# --- 2. 房间居中镜头 ---
@@ -66,15 +68,15 @@ func _ready() -> void:
 			var cam1: Vector2 = inst.camera.global_position
 			_check(cam1.distance_to(rc) < 80.0 and cam1.distance_to(cam0) < 60.0,
 				"camera keeps room centered while walking inside (moved %.0f)" % cam1.distance_to(cam0), failures)
-		# 走到走廊：镜头切到「当前走廊段」的中心
+		# 走到走廊：镜头跟随主角保持居中，不再按程序切分的走廊段跳中心
 		var corr: Vector2 = map.corridor_segments[0].get_center()
 		inst.player.position = corr
 		for i in 4:
 			await get_tree().process_frame
 		var cz: String = map.current_zone_at(corr)
 		var cam2: Vector2 = inst.camera.global_position
-		_check(cz.begins_with("c") and cam2.distance_to(map.zone_center_at(corr)) < 80.0,
-			"camera switches to the corridor segment center (%s)" % cz, failures)
+		_check(cz.begins_with("c") and cam2.distance_to(inst.player.global_position) < 8.0,
+			"camera centers player in corridor (%s)" % cz, failures)
 	var screen_cells2: float = (vs.x / (20.0 * zoom)) if vs.x > 0.0 else 0.0
 	_check(screen_cells2 > 0.0, "viewport measured (%.0f px wide)" % vs.x, failures)
 
@@ -92,10 +94,10 @@ func _ready() -> void:
 			await get_tree().process_frame
 		_check(map.explored[fog_i], "entering reveals the room", failures)
 		var a_here: float = inst.fog.mask_alpha_at(inst.player.position)
-		_check(a_here >= 0.0 and a_here <= 0.02, "player stands in the lit circle (a=%.2f)" % a_here, failures)
+		_check(a_here >= 0.0 and a_here <= 0.02, "current room is fully revealed (a=%.2f)" % a_here, failures)
 		var corner: Vector2 = map.rooms[fog_i].end - Vector2(12.0, 12.0)
 		var a_far: float = inst.fog.mask_alpha_at(corner)
-		_check(a_far > a_here + 0.10, "outside the light circle stays dim (a=%.2f)" % a_far, failures)
+		_check(a_far <= 0.02, "the entire current room is revealed (corner a=%.2f)" % a_far, failures)
 		_check(inst.fog._mask != null and inst.fog._mask.visible, "soft fog mask sprite exists", failures)
 		inst.player.position = map.corridor_segments[0].get_center()
 		inst.camera.reset_smoothing()

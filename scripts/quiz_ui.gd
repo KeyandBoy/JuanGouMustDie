@@ -66,6 +66,14 @@ func _ready() -> void:
 
 	panel = PanelContainer.new()
 	panel.custom_minimum_size = Vector2(720, 380)
+	var panel_accent := _stage_accent()
+	var panel_style := UiTheme.panel_style(panel_accent, Color(0.025, 0.034, 0.031, 0.97), 3)
+	panel_style.border_width_top = 5
+	panel_style.content_margin_left = 22
+	panel_style.content_margin_right = 22
+	panel_style.content_margin_top = 16
+	panel_style.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -100,11 +108,23 @@ func _ready() -> void:
 	feedback_label.add_theme_font_size_override("font_size", 17)
 	vbox.add_child(feedback_label)
 
+	var prompt_card := PanelContainer.new()
+	var prompt_style := StyleBoxFlat.new()
+	prompt_style.bg_color = Color(0.07, 0.085, 0.076, 0.92)
+	prompt_style.border_color = Color(panel_accent, 0.7)
+	prompt_style.border_width_left = 3
+	prompt_style.content_margin_left = 14
+	prompt_style.content_margin_right = 12
+	prompt_style.content_margin_top = 9
+	prompt_style.content_margin_bottom = 9
+	prompt_card.add_theme_stylebox_override("panel", prompt_style)
+	vbox.add_child(prompt_card)
 	prompt_label = Label.new()
 	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prompt_label.custom_minimum_size = Vector2(0, 56)
-	prompt_label.add_theme_font_size_override("font_size", 22)
-	vbox.add_child(prompt_label)
+	prompt_label.add_theme_font_size_override("font_size", 24)
+	prompt_label.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	prompt_card.add_child(prompt_label)
 
 	options_box = GridContainer.new()
 	options_box.columns = 2
@@ -184,6 +204,7 @@ func open(question: Dictionary) -> void:
 			btn.custom_minimum_size = Vector2(0, 58)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.add_theme_font_size_override("font_size", 18)
+			_style_choice_button(btn, i)
 			var idx := i
 			btn.pressed.connect(func(): _submit_choice(idx))
 			options_box.add_child(btn)
@@ -207,6 +228,51 @@ func open(question: Dictionary) -> void:
 		submit_btn.visible = true
 		fill_edit.grab_focus()
 	_clear_threat()
+
+func _stage_accent() -> Color:
+	match GameState.world:
+		2:
+			return Color(0.62, 0.48, 0.78)
+		3:
+			return Color(0.82, 0.36, 0.30)
+		_:
+			return Color(0.55, 0.72, 0.57)
+
+func _style_choice_button(btn: Button, index: int) -> void:
+	var accent := _stage_accent()
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.045, 0.059, 0.052, 0.96)
+	normal.border_color = Color(0.27, 0.34, 0.29)
+	normal.border_width_left = 3
+	normal.set_border_width(SIDE_TOP, 1)
+	normal.set_border_width(SIDE_RIGHT, 1)
+	normal.set_border_width(SIDE_BOTTOM, 1)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 12
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(accent, 0.22)
+	hover.border_color = accent
+	hover.border_width_left = 5
+	hover.set_border_width_all(2)
+	hover.content_margin_left = 14
+	hover.content_margin_right = 12
+	hover.content_margin_top = 10
+	hover.content_margin_bottom = 10
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	btn.add_theme_color_override("font_hover_color", UiTheme.COL_TEXT)
+	btn.add_theme_color_override("font_pressed_color", UiTheme.COL_TEXT)
+	btn.add_theme_color_override("font_disabled_color", Color(0.48, 0.49, 0.46))
+	if index < 2:
+		var focus := StyleBoxFlat.new()
+		focus.bg_color = Color(0.08, 0.095, 0.08, 0.98)
+		focus.border_color = UiTheme.COL_GOLD
+		focus.set_border_width_all(2)
+		btn.add_theme_stylebox_override("focus", focus)
 
 func _submit_choice(index: int) -> void:
 	var options: Array = current_question.get("options", [])

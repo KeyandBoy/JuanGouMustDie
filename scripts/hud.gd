@@ -126,6 +126,13 @@ func _ready() -> void:
 	panel.offset_top = 10
 	panel.custom_minimum_size = Vector2(262, 0)
 	panel.self_modulate = Color(1, 1, 1, 0.94)
+	var info_style := UiTheme.panel_style(_world_accent(), Color(0.025, 0.045, 0.038, 0.94), 2)
+	info_style.border_width_left = 4
+	info_style.content_margin_left = 10
+	info_style.content_margin_right = 9
+	info_style.content_margin_top = 7
+	info_style.content_margin_bottom = 7
+	panel.add_theme_stylebox_override("panel", info_style)
 	root.add_child(panel)
 	status_panel = panel
 	info_panel = panel
@@ -225,12 +232,24 @@ func _ready() -> void:
 
 	var rpanel := PanelContainer.new()
 	rpanel.self_modulate = Color(1, 1, 1, 0.94)
+	var status_style := UiTheme.panel_style(Color(0.66, 0.35, 0.34), Color(0.035, 0.032, 0.038, 0.94), 2)
+	status_style.border_width_right = 4
+	status_style.content_margin_left = 10
+	status_style.content_margin_right = 10
+	status_style.content_margin_top = 7
+	status_style.content_margin_bottom = 7
+	rpanel.add_theme_stylebox_override("panel", status_style)
 	status_row.add_child(rpanel)
 	status_card = rpanel
 
 	var rvbox := VBoxContainer.new()
 	rvbox.add_theme_constant_override("separation", 4)
 	rpanel.add_child(rvbox)
+	var status_heading := Label.new()
+	status_heading.text = "SURVIVAL  /  生存状态"
+	status_heading.add_theme_font_size_override("font_size", 10)
+	status_heading.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	rvbox.add_child(status_heading)
 
 	var srow := HBoxContainer.new()
 	srow.add_theme_constant_override("separation", 8)
@@ -564,8 +583,8 @@ func _chip(parent: Control) -> Label:
 
 func _chip_bg() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.071, 0.078, 0.114, 0.82)
-	sb.border_color = UiTheme.COL_PANEL_BORDER
+	sb.bg_color = Color(0.035, 0.048, 0.043, 0.91)
+	sb.border_color = _world_accent()
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(0)
 	sb.content_margin_left = 8
@@ -573,6 +592,15 @@ func _chip_bg() -> StyleBoxFlat:
 	sb.content_margin_top = 3
 	sb.content_margin_bottom = 3
 	return sb
+
+func _world_accent() -> Color:
+	match GameState.world:
+		2:
+			return Color(0.56, 0.44, 0.72)
+		3:
+			return Color(0.78, 0.34, 0.28)
+		_:
+			return Color(0.48, 0.66, 0.52)
 
 func _fill(c: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()

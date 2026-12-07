@@ -9,12 +9,11 @@ var map: Node2D
 var player: Node2D
 var halo: ColorRect
 
-## 探索三态（按「整间房 / 整段走廊」为单位记录探索状态）：
+## 探索记忆：已探索的房间/走廊在小地图永久记录，场景离开后压暗。
 ##   未探索        → 很暗（但仍能看出地面/家具轮廓）
 ##   已探索、人不在 → 压暗（像记忆里的房间）
-##   当前所在      → 以玩家为圆心的圆形照明（不是房间方块）
-## 实现：整张图按「每格 1 像素」烘一张遮罩纹理（R=当前区域标记，A=基础暗度），
-## 模糊着色器负责柔和边界 + 圆形光照。
+##   当前房间      → 整间房显现；走廊 → 玩家周围圆形光照
+## 实现：R=当前房间，G=走廊/门洞，A=基础暗度；着色器柔化边界。
 const MASK_COLOR := Color(0.035, 0.042, 0.058)
 const UNEXPLORED_ALPHA := 0.86
 const DIM_ALPHA := 0.46
@@ -174,14 +173,14 @@ func _rebuild_mask() -> void:
 	if gw <= 0 or gh <= 0:
 		return
 	var img := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.0, MASK_COLOR.g, MASK_COLOR.b, UNEXPLORED_ALPHA))
+	img.fill(Color(0.0, 0.0, MASK_COLOR.b, UNEXPLORED_ALPHA))
 	_zone_alpha.clear()
 
 	for i in map.rooms.size():
 		var zone := "r%d" % i
 		var a := DIM_ALPHA if bool(map.explored[i]) else UNEXPLORED_ALPHA
 		_zone_alpha[zone] = a
-		_fill_cells(img, map.rooms[i], a, zone == _zone)
+		_fill_cells(img, map.rooms[i], a, zone == _zone, false)
 
 	var segs: Array = map.corridor_segments
 	var cex: Array = map.corridor_explored
@@ -190,7 +189,7 @@ func _rebuild_mask() -> void:
 		var seen: bool = i < cex.size() and bool(cex[i])
 		var a := DIM_ALPHA if seen else UNEXPLORED_ALPHA
 		_zone_alpha[zone] = a
-		_fill_cells(img, segs[i], a, zone == _zone)
+		_fill_cells(img, segs[i], a, false, true)
 
 	# 环路门洞：单独一档，站在里面只亮门洞本身，不泄露两边房间
 	var prects: Array = map.passage_rects
@@ -199,7 +198,7 @@ func _rebuild_mask() -> void:
 		var seen: bool = bool(map.passage_seen(i))
 		var a := DIM_ALPHA if seen else UNEXPLORED_ALPHA
 		_zone_alpha[zone] = a
-		_fill_cells(img, prects[i], a, zone == _zone)
+		_fill_cells(img, prects[i], a, false, true)
 
 	_mask.texture = ImageTexture.create_from_image(img)
 	_mask.centered = false
@@ -228,13 +227,18 @@ func mask_alpha_at(pos: Vector2) -> float:
 	if zone == "" or not _zone_alpha.has(zone):
 		return -1.0
 	var a := float(_zone_alpha[zone])
-	var d := pos.distance_to(player.position) / CELL
-	var lit := 1.0 - smoothstep(LIGHT_RADIUS, LIGHT_RADIUS + LIGHT_SOFT, d)
-	return a * (1.0 - lit)
+	var player_zone := String(map.current_zone_at(player.position))
+	if zone.begins_with("r"):
+		return 0.0 if zone == player_zone else a
+	if not player_zone.begins_with("r"):
+		var d := pos.distance_to(player.position) / CELL
+		var lit := 1.0 - smoothstep(LIGHT_RADIUS, LIGHT_RADIUS + LIGHT_SOFT, d)
+		return a * (1.0 - lit)
+	return a
 
 ## 把世界矩形换成「格」再整块填充（fill_rect 走 C++，比逐像素快很多）。
-## R 通道 = 「当前所在区域」标记（着色器用它把圆形照明限制在房间里）。
-func _fill_cells(img: Image, r: Rect2, alpha: float, current := false) -> void:
+## R 通道 = 当前房间，G 通道 = 走廊视野可照亮的连通空间。
+func _fill_cells(img: Image, r: Rect2, alpha: float, current_room := false, corridor := false) -> void:
 	var x0 := int(round(r.position.x / CELL))
 	var y0 := int(round(r.position.y / CELL))
 	var w := int(round(r.size.x / CELL))
@@ -247,7 +251,11 @@ func _fill_cells(img: Image, r: Rect2, alpha: float, current := false) -> void:
 	h = mini(h, img.get_height() - y0)
 	if w <= 0 or h <= 0:
 		return
-	img.fill_rect(Rect2i(x0, y0, w, h), Color(1.0 if current else 0.0, MASK_COLOR.g, MASK_COLOR.b, alpha))
+	img.fill_rect(Rect2i(x0, y0, w, h), Color(
+		1.0 if current_room else 0.0,
+		1.0 if corridor else 0.0,
+		MASK_COLOR.b,
+		alpha))
 
 func _hide_masks() -> void:
 	if _mask != null:
