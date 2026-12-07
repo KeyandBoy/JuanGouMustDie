@@ -3755,15 +3755,8 @@ func _maybe_show_level_dialogue(level: int) -> void:
 	show_dialogue(data)
 
 func _build_menu_background(layer: CanvasLayer) -> void:
-	var bg := ColorRect.new()
-	bg.color = UiTheme.COL_BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(bg)
-
-	var vs: Vector2 = get_viewport().get_visible_rect().size
-	
-	# 校园怪谈诡异色系：灰绿、暗紫、昏黄
+	# 主菜单背景跟随最近档案的世界：学校灰绿 / 地牢紫蓝 / 地狱红橙。
+	var bg_col := UiTheme.COL_BG
 	var horror_colors = [
 		UiTheme.COL_ACCENT,   # 灰绿
 		UiTheme.COL_PURPLE,   # 暗紫
@@ -3771,6 +3764,20 @@ func _build_menu_background(layer: CanvasLayer) -> void:
 		UiTheme.COL_GREEN,    # 病态绿
 		UiTheme.COL_BLUE,     # 暗冷蓝
 	]
+	match GameState.world:
+		2:
+			bg_col = Color(0.10, 0.08, 0.13)
+			horror_colors = [UiTheme.COL_PURPLE, UiTheme.COL_BLUE, UiTheme.COL_RED, UiTheme.COL_GREEN]
+		3:
+			bg_col = Color(0.14, 0.07, 0.06)
+			horror_colors = [UiTheme.COL_RED, UiTheme.COL_ORANGE, UiTheme.COL_PURPLE, UiTheme.COL_GOLD]
+	var bg := ColorRect.new()
+	bg.color = bg_col
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(bg)
+
+	var vs: Vector2 = get_viewport().get_visible_rect().size
 	
 	# 诡异的漂浮雾气
 	for i in 7:
