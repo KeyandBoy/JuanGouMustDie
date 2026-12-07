@@ -624,10 +624,13 @@ func _ready() -> void:
 	inst.hud._apply_density()
 
 	GameState.dash_energy = 100.0
+	GameState.equip_equipment("")
 	inst.player.dashing = false
 	inst.player.face_dir = Vector2.RIGHT
 	inst.player._start_dash()
 	_check(inst.player.is_dodging(), "dash: starts instantly when bar full", failures)
+	_check(is_equal_approx(inst.player.dash_timer, inst.player.dash_duration),
+		"dash: default burst keeps its short duration", failures)
 	_check(GameState.dash_energy <= 0.01, "dash: spends one energy segment on launch (%.1f)" % GameState.dash_energy, failures)
 	_check(inst.player.velocity.x >= inst.player.speed_dash and inst.player.velocity.y == 0.0,
 		"dash: launches in facing direction at burst speed (%.0f, %.0f)" % [inst.player.velocity.x, inst.player.velocity.y], failures)
@@ -649,6 +652,28 @@ func _ready() -> void:
 	_check(GameState.warnings == 1, "dash over: catch applies again (%d)" % GameState.warnings, failures)
 	GameState.warnings = 0
 	inst.player.dashing = false
+	GameState.dash_energy = 0.0
+
+	_check(not GameState.ITEM_DEFS.has("dash_overdrive"), "equipment: prototype is not a consumable or loot item", failures)
+	_check(not GameState.equip_equipment("missing_equipment"), "equipment: unknown IDs cannot be equipped", failures)
+	_check(GameState.equip_equipment("dash_overdrive"), "equipment: equip hidden dash prototype", failures)
+	GameState.dash_energy = 0.0
+	inst.player._update_dash(1.0)
+	_check(is_equal_approx(GameState.dash_energy, inst.player.DASH_CHARGE_RATE * 0.5),
+		"equipment: charge rate is halved (%.2f)" % GameState.dash_energy, failures)
+	GameState.dash_energy = 100.0
+	inst.player.face_dir = Vector2.RIGHT
+	inst.player.stun_timer = 0.0
+	inst.player._start_dash()
+	_check(is_equal_approx(inst.player.dash_timer, 0.12), "equipment: shorter invulnerable burst starts", failures)
+	_check(inst.player.is_dodging() and GameState.dash_energy <= 0.01,
+		"equipment: burst grants immunity and spends one segment", failures)
+	await get_tree().create_timer(0.25).timeout
+	_check(not inst.player.is_dodging(), "equipment: immunity ends with the burst", failures)
+	_check(inst.player.dash_boost_timer > 2.2 and is_equal_approx(inst.player._dash_boost_multiplier(), 1.35),
+		"equipment: follows with 2.5s at 1.35x speed", failures)
+	GameState.equip_equipment("")
+	inst.player.dash_boost_timer = 0.0
 	GameState.dash_energy = 0.0
 
 	inst.fog.set_tyrant_active(true, 4)
@@ -696,16 +721,21 @@ func _ready() -> void:
 	_check(legacy_ok and GameState.max_cleared_level == 3, "save: legacy stars derive unlock (%d)" % GameState.max_cleared_level, failures)
 	GameState.story_flags = {"met_librarian": true, "chapter": 2}
 	GameState.play_time = 123.5
+	_check(GameState.equip_equipment("dash_overdrive"), "equipment: hidden prototype can be equipped by API", failures)
 	_check(SaveManager.save_run(), "save: write v2 fields", failures)
 	var raw_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_check(int(raw_save.get("version", 0)) == SaveManager.SAVE_VERSION, "save: version stamped (%d)" % int(raw_save.get("version", 0)), failures)
+	_check(String(raw_save.get("equipped_equipment", "")) == "dash_overdrive", "save: equipped prototype is stored", failures)
 	GameState.story_flags.clear()
 	GameState.play_time = 0.0
+	GameState.equip_equipment("")
 	_check(SaveManager.load_run(), "save: reload v2 file", failures)
 	_check(bool(GameState.story_flags.get("met_librarian", false)) and int(GameState.story_flags.get("chapter", 0)) == 2, "save: story_flags round-trip", failures)
 	_check(is_equal_approx(GameState.play_time, 123.5), "save: play_time round-trip (%.1f)" % GameState.play_time, failures)
+	_check(GameState.has_equipment("dash_overdrive"), "save: equipped prototype round-trips", failures)
 	var migrated: bool = SaveManager.load_json_string(JSON.stringify({"level": 2, "inventory": []}))
 	_check(migrated and GameState.story_flags.is_empty() and GameState.play_time == 0.0, "save: unversioned file migrates to v2 defaults", failures)
+	_check(GameState.equipped_equipment.is_empty(), "save: legacy save defaults to no equipment", failures)
 	GameState.inventory.clear()
 	GameState.add_item("coffee")
 	GameState.add_item("bread")

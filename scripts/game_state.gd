@@ -78,7 +78,7 @@ const STAR_SCORE_3 := 85.0
 const STAR_SCORE_2 := 60.0
 const UPGRADE_DEFS := {
 	"capacity": {"name": "背包扩容", "desc": "可携带道具 +1 格", "cost": 3, "max": 2},
-	"dash_cd": {"name": "冲刺冷却缩短", "desc": "闪避充能速度 +25%", "cost": 2, "max": 2},
+	"dash_cd": {"name": "冲刺冷却缩短", "desc": "冲刺能量恢复速度 +25%", "cost": 2, "max": 2},
 	"dash_charges": {"name": "双重冲刺", "desc": "可连续冲刺两次", "cost": 3, "max": 1},
 	"speed": {"name": "基础速度", "desc": "移动速度 +6%", "cost": 2, "max": 2},
 	"warnings": {"name": "预警次数", "desc": "每关警告次数 +1", "cost": 2, "max": 2},
@@ -94,9 +94,20 @@ const ITEM_DEFS := {
 	"lamp": {"name": "超频台灯", "desc": "10 秒学习效率翻倍，但翻书声更大", "color": Color(0.95, 0.86, 0.45)},
 	"notes": {"name": "学霸笔记", "desc": "本关学习效率 +10%", "color": Color(0.40, 0.62, 0.92)},
 	"shoes": {"name": "软底鞋", "desc": "本关移动稍快、噪音更小", "color": Color(0.42, 0.44, 0.48)},
-	"stopwatch": {"name": "秒表", "desc": "本关闪避充能 +20%", "color": Color(0.72, 0.74, 0.78)},
+	"stopwatch": {"name": "秒表", "desc": "本关冲刺能量恢复 +20%", "color": Color(0.72, 0.74, 0.78)},
 	"intel": {"name": "巡查情报", "desc": "12 秒内显示巡查者位置与路线", "color": Color(0.86, 0.36, 0.62)},
 	"ears": {"name": "耳塞", "desc": "本关学习/答题的翻书声更小", "color": Color(0.80, 0.82, 0.90)},
+}
+## 常驻装备原型与消耗品分表：不会进入背包、商店或关卡掉落。
+const EQUIPMENT_DEFS := {
+	"dash_overdrive": {
+		"name": "疾行徽章",
+		"desc": "冲刺先短暂无敌突进，随后加速 2.5 秒；冲刺能量恢复减半",
+		"burst_duration": 0.12,
+		"boost_duration": 2.5,
+		"boost_multiplier": 1.35,
+		"charge_multiplier": 0.5,
+	},
 }
 
 enum RunState { MENU, EXPLORING, QUIZ, CAUGHT, GAMEOVER, CLEARED, CUTSCENE }
@@ -166,6 +177,8 @@ var level_stars: Dictionary = {}
 ## C2：每层最佳成绩 level -> {"score": 冲星分, "time": 通关秒数, "acc": 正确率}
 var level_best: Dictionary = {}
 var upgrades: Dictionary = {}
+## 唯一被动装备槽；空字符串代表未佩戴。装备只走存档/API，暂不提供获取或界面入口。
+var equipped_equipment := ""
 var max_cleared_level := 1
 
 var inventory: Array[Dictionary] = []
@@ -340,6 +353,7 @@ func reset_profile() -> void:
 	level_best.clear()
 	max_cleared_level = 1
 	upgrades.clear()
+	equipped_equipment = ""
 	story_flags.clear()
 	play_time = 0.0
 	game_cleared = false
@@ -493,6 +507,16 @@ func dash_segments() -> int:
 
 func dash_max_value() -> float:
 	return DASH_MAX * float(dash_segments())
+
+func equip_equipment(item_id: String) -> bool:
+	if not item_id.is_empty() and not EQUIPMENT_DEFS.has(item_id):
+		return false
+	equipped_equipment = item_id
+	state_changed.emit(&"equipment")
+	return true
+
+func has_equipment(item_id: String) -> bool:
+	return equipped_equipment == item_id and EQUIPMENT_DEFS.has(item_id)
 
 func star_base_time(p_level: int) -> float:
 	return STAR_BASE + STAR_PER_GOAL * float(LEVEL_GOALS.get(p_level, 5.0))

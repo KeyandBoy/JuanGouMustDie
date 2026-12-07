@@ -38,6 +38,8 @@ var torch: PointLight2D
 var dashing := false
 var dash_timer := 0.0
 var dash_direction := Vector2.DOWN
+var dash_boost_timer := 0.0
+var _dash_followup_pending := false
 var speed_buff_timer := 0.0
 var speed_buff_mult := 1.0
 var passive_speed_mult := 1.0
@@ -88,7 +90,7 @@ func _physics_process(delta: float) -> void:
 		velocity = dash_direction * speed_dash
 	else:
 		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-		velocity = dir * speed_walk * speed_buff_mult * passive_speed_mult
+		velocity = dir * speed_walk * speed_buff_mult * passive_speed_mult * _dash_boost_multiplier()
 	if dashing:
 		GameState.damage_emptiness(delta * 1.5)
 	move_and_slide()
@@ -98,11 +100,18 @@ func _update_dash(delta: float) -> void:
 		dash_timer = maxf(0.0, dash_timer - delta)
 		if dash_timer <= 0.0:
 			dashing = false
+			if _dash_followup_pending:
+				dash_boost_timer = float(GameState.EQUIPMENT_DEFS["dash_overdrive"]["boost_duration"])
+			_dash_followup_pending = false
 		return
+	if dash_boost_timer > 0.0:
+		dash_boost_timer = maxf(0.0, dash_boost_timer - delta)
 	var before := GameState.dash_energy
 	var max_e := GameState.dash_max_value()
 	if before < max_e:
-		GameState.dash_energy = minf(max_e, before + DASH_CHARGE_RATE * dash_charge_mult * delta)
+		var equipment_mult := float(GameState.EQUIPMENT_DEFS["dash_overdrive"]["charge_multiplier"]) \
+			if GameState.has_equipment("dash_overdrive") else 1.0
+		GameState.dash_energy = minf(max_e, before + DASH_CHARGE_RATE * dash_charge_mult * equipment_mult * delta)
 	var just_full := before < max_e and GameState.dash_energy >= max_e
 	if Input.is_action_just_pressed("sprint") or (just_full and Input.is_action_pressed("sprint")):
 		_start_dash()
@@ -115,12 +124,20 @@ func _start_dash() -> void:
 	if dash_direction == Vector2.ZERO:
 		dash_direction = Vector2.DOWN
 	GameState.dash_energy -= GameState.DASH_MAX
-	dash_timer = dash_duration
+	_dash_followup_pending = GameState.has_equipment("dash_overdrive")
+	dash_timer = float(GameState.EQUIPMENT_DEFS["dash_overdrive"]["burst_duration"]) \
+		if _dash_followup_pending else dash_duration
+	dash_boost_timer = 0.0
 	dashing = true
 	velocity = dash_direction * speed_dash
 	Fx.hitstop(3, 0.05)
 	Fx.shake(get_parent(), 0)
 	Fx.sprite_flash(sprite, Color(1.7, 2.2, 2.5), 0.07)
+
+func _dash_boost_multiplier() -> float:
+	if dash_boost_timer <= 0.0:
+		return 1.0
+	return float(GameState.EQUIPMENT_DEFS["dash_overdrive"]["boost_multiplier"])
 
 func is_dashing() -> bool:
 	return dashing
@@ -131,6 +148,8 @@ func is_dodging() -> bool:
 func stun(t: float) -> void:
 	stun_timer = t
 	dashing = false
+	dash_boost_timer = 0.0
+	_dash_followup_pending = false
 
 func apply_speed_buff(mult: float, duration: float) -> void:
 	speed_buff_mult = mult
@@ -142,6 +161,10 @@ func clear_item_buffs() -> void:
 	noise_mult = 1.0
 	passive_speed_mult = 1.0
 	dash_charge_mult = 1.0
+	dash_timer = 0.0
+	dash_boost_timer = 0.0
+	_dash_followup_pending = false
+	dashing = false
 
 func _process(delta: float) -> void:
 	if torch != null:
@@ -159,6 +182,8 @@ func _process(delta: float) -> void:
 	sprite.modulate = Color.WHITE
 	if dashing:
 		sprite.modulate = Color(0.55, 0.92, 1.0, 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.06))
+	elif dash_boost_timer > 0.0:
+		sprite.modulate = Color(0.72, 0.88, 1.0)
 	var moving := velocity.length() > 5.0
 	if moving:
 		face_dir = _dominant_dir(velocity)

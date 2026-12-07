@@ -195,6 +195,7 @@ func _collect() -> Dictionary:
 		"level_best": GameState.level_best,
 		"max_cleared_level": GameState.max_cleared_level,
 		"upgrades": GameState.upgrades,
+		"equipped_equipment": GameState.equipped_equipment,
 		"items": GameState.items,
 		"abilities": GameState.abilities,
 		"questions_answered": GameState.questions_answered,
@@ -286,6 +287,8 @@ func _apply(d: Dictionary) -> bool:
 			if GameState.UPGRADE_DEFS.has(key):
 				up_map[key] = int(raw_up[k])
 	GameState.upgrades = up_map
+	var equipped := String(d.get("equipped_equipment", ""))
+	GameState.equipped_equipment = equipped if GameState.EQUIPMENT_DEFS.has(equipped) else ""
 	GameState._recompute_derived()
 	GameState.items = d.get("items", {})
 	GameState.abilities = d.get("abilities", {})
