@@ -36,6 +36,7 @@ var goal_row: Control
 var dash_row: Control
 var detail_label: Label
 var gamepad_label: Label
+var map_legend_label: Label
 var stars_value_label: Label
 var contam_box: HBoxContainer
 var _toast_box: VBoxContainer
@@ -203,6 +204,14 @@ func _ready() -> void:
 	gamepad_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	gamepad_label.visible = false
 	vbox.add_child(gamepad_label)
+
+	# 完整模式的小地图图例（颜色与 minimap.gd 的绘制保持一致）
+	map_legend_label = Label.new()
+	map_legend_label.text = "图例：黄=楼梯/道具 · 蓝=你 · 红=情报敌人"
+	map_legend_label.add_theme_font_size_override("font_size", 10)
+	map_legend_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	map_legend_label.visible = false
+	vbox.add_child(map_legend_label)
 
 	# —— 右上：横向紧凑状态卡（理智 / 警告 / 污染 / 火热） ——
 	var status_row := HBoxContainer.new()
@@ -1101,6 +1110,8 @@ func _process(delta: float) -> void:
 			total, acc, int(GameState.explored_rooms), _fmt_time_short(GameState.level_time)]
 	if gamepad_label != null:
 		gamepad_label.visible = not compact_mode and not quiz_mode and Input.get_connected_joypads().size() > 0
+	if map_legend_label != null:
+		map_legend_label.visible = not compact_mode and not quiz_mode
 	# 低理智：红晕随数值加深，但不做脉冲/闪烁，避免和恐怖演出抢注意力。
 	if _sanity_vignette != null:
 		var low := clampf((SANITY_WARN - GameState.emptiness) / SANITY_WARN, 0.0, 1.0)
