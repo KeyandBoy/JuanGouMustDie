@@ -340,7 +340,7 @@ func _ready() -> void:
 	GameState.level_time = 60.0
 	GameState.quiz_time = 50.0
 	inst._on_level_cleared()
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(2.0).timeout
 	_save(inst, "res://tests/shot_clear_panel.png")
 
 	inst._setup_level(false)

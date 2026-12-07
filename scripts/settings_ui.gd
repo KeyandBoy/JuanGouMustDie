@@ -28,7 +28,8 @@ var _current := "audio"
 var _prev_paused := false
 
 ## 打开设置。会自动暂停游戏（从暂停菜单/主菜单打开时也能正确恢复）。
-static func open(main: Node) -> void:
+## section 可指定初始分类（如暂停菜单的“操作说明”直接落到 controls）。
+static func open(main: Node, section: String = "audio") -> void:
 	if main == null or not is_instance_valid(main):
 		return
 	var tree := main.get_tree()
@@ -38,6 +39,7 @@ static func open(main: Node) -> void:
 	var ui := SettingsUi.new()
 	ui.main_ref = main
 	ui.layer_ref = layer
+	ui._current = section if SECTION_IDS.has(section) else "audio"
 	ui._prev_paused = tree.paused if tree != null else false
 	if tree != null:
 		tree.paused = true

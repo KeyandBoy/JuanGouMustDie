@@ -15,6 +15,7 @@ const L_INTRO := 60
 const ANTI_TYRANT_ITEMS: Array[String] = ["smoke", "chair", "stink"]
 const GENERAL_ITEMS: Array[String] = ["coffee", "bread", "portal", "shovel", "lamp", "notes", "shoes", "stopwatch", "intel", "ears"]
 const MINIMAP_ENABLED := true
+const PauseMenuScript := preload("res://scripts/pause_menu.gd")
 ## 第一层（1~5F）是正常学校，只出人：威胁按楼层解锁（2F 卷狗、3F 老师、4F 保安、5F 全上）。
 ## 第二层（6~10F）由 GameState.world 自动切换，才混入怪物；怪物代码与素材一直留着。
 ## 每层的敌人名单（长度就是该层的基础人数；地图更大时额外补普通同学）。
@@ -2172,6 +2173,17 @@ func _format_time(seconds: float) -> String:
 	var total := int(maxf(0.0, seconds))
 	return "%02d:%02d" % [total / 60, total % 60]
 
+## 结算页星星：逐颗点亮，带一次短弹跳。
+func _light_star(sl: Label) -> void:
+	if not is_instance_valid(sl):
+		return
+	sl.text = "★"
+	sl.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	sl.pivot_offset = sl.size * 0.5
+	sl.scale = Vector2(1.3, 1.3)
+	var tw := create_tween()
+	tw.tween_property(sl, "scale", Vector2.ONE, 0.12)
+
 func _show_clear_panel() -> void:
 	if clear_layer != null and is_instance_valid(clear_layer):
 		_pop_modal(clear_layer)
@@ -2200,48 +2212,71 @@ func _show_clear_panel() -> void:
 	var acc := 0.0
 	if total > 0:
 		acc = 100.0 * float(GameState.quiz_correct) / float(total)
+	var rep: Dictionary = GameState.star_report(GameState.level, GameState.level_time, GameState.caught_count)
 	var stats := Label.new()
-	stats.text = "用时 %s　　答题 %d 题　正确率 %.0f%%\n被发现 %d 次　暴君击晕 %d 次\n道具 %d 件　情报 %d 处　探索 %d 间房" % [
-		_format_time(GameState.level_time), total, acc,
+	stats.text = "用时 %s　答题 %d 题　正确率 %.0f%%　答题耗时 %s\n被发现 %d 次　暴君击晕 %d 次\n道具 %d 件　情报 %d 处　探索 %d 间房" % [
+		_format_time(GameState.level_time), total, acc, _format_time(float(rep["quiz_time"])),
 		int(GameState.caught_count), int(GameState.tyrant_hits),
 		int(GameState.items_collected), int(GameState.intel_found), int(GameState.explored_rooms),
 	]
 	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(stats)
-	var star_txt := ""
-	for i in last_run_stars:
-		star_txt += "★"
-	if last_run_stars == 0:
-		star_txt = "☆☆☆"
-	var star_row := Label.new()
+	var star_row := HBoxContainer.new()
+	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	star_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(star_row)
+	var star_labels: Array[Label] = []
+	for i in 3:
+		var sl := Label.new()
+		sl.text = "☆"
+		sl.add_theme_font_size_override("font_size", 30)
+		sl.add_theme_color_override("font_color", Color(0.42, 0.38, 0.30))
+		star_row.add_child(sl)
+		star_labels.append(sl)
 	var gain_txt := ""
 	if last_star_gain > 0:
-		gain_txt = "  +%d" % last_star_gain
-	star_row.text = "本局 %s%s　　历史最高 %d★　　★总数 %d" % [
-		star_txt, gain_txt, GameState.star_best(GameState.level), GameState.stars]
-	star_row.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	star_row.modulate = Color(1.0, 0.85, 0.4)
-	star_row.add_theme_font_size_override("font_size", 20)
-	vbox.add_child(star_row)
-	var rep: Dictionary = GameState.star_report(GameState.level, GameState.level_time, GameState.caught_count)
+		gain_txt = "（+%d）" % last_star_gain
+	var best_lbl := Label.new()
+	best_lbl.text = "　历史最高 %d★　★总数 %d%s" % [
+		GameState.star_best(GameState.level), GameState.stars, gain_txt]
+	best_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	best_lbl.add_theme_font_size_override("font_size", 16)
+	best_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	star_row.add_child(best_lbl)
+	# 星星逐颗点亮：短、不可跳过，但也不阻塞下面的按钮
+	var reveal := create_tween()
+	for i in mini(last_run_stars, star_labels.size()):
+		var sl2: Label = star_labels[i]
+		reveal.tween_interval(0.18)
+		reveal.tween_callback(_light_star.bind(sl2))
 	var acc_v: float = float(rep["accuracy"])
 	var qt: float = float(rep["quiz_time"])
-	var time_ok: bool = bool(rep["time_ok"])
 	var caught_ok: bool = GameState.caught_count == 0
 	var acc_ok: bool = acc_v >= GameState.STAR_ACC_3
 	var quiz_ok: bool = qt <= GameState.STAR_QUIZ_TIME_3
+	var unmet: Array[String] = []
+	if int(rep["gate"]) < 3:
+		if not caught_ok:
+			unmet.append("被抓 %d 次（需 0 次）" % int(GameState.caught_count))
+		if not acc_ok:
+			unmet.append("正确率 %.0f%%（需 ≥%.0f%%）" % [acc_v, GameState.STAR_ACC_3])
+		if not quiz_ok:
+			unmet.append("答题耗时 %s（需 ≤%s）" % [_format_time(qt), _format_time(GameState.STAR_QUIZ_TIME_3)])
+	elif int(rep["weighted"]) < 3:
+		unmet.append("整体用时偏长（三星还看综合表现）")
 	var detail := Label.new()
-	detail.text = "用时 %s %s　　被抓 %d %s\n正确率 %.0f%% %s　　净答题 %s %s\n冲星分 %.0f（门槛 ★%d · 加权 ★%d）" % [
-		_format_time(GameState.level_time), "✅" if time_ok else "❌",
-		int(GameState.caught_count), "✅" if caught_ok else "❌",
-		acc_v, "✅" if acc_ok else "❌",
-		_format_time(qt), "✅" if quiz_ok else "❌",
-		float(rep["score"]), int(rep["gate"]), int(rep["weighted"]),
-	]
+	if last_run_stars >= 3:
+		detail.text = "三星条件全部达成"
+		detail.modulate = Color(0.55, 0.92, 0.66)
+	elif unmet.is_empty():
+		detail.text = "本局表现已达当前星级"
+		detail.modulate = Color(0.78, 0.8, 0.86)
+	else:
+		detail.text = "距三星：" + " · ".join(unmet)
+		detail.modulate = Color(0.95, 0.72, 0.52)
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.modulate = Color(0.78, 0.8, 0.86)
 	detail.add_theme_font_size_override("font_size", 14)
 	vbox.add_child(detail)
 	if GameState.is_last_level_of_world():
@@ -2269,17 +2304,23 @@ func _show_clear_panel() -> void:
 	vbox.add_child(row)
 	if not GameState.is_last_level_of_world():
 		var next := Button.new()
-		next.text = "下一关（上楼）"
-		next.custom_minimum_size = Vector2(150, 40)
+		next.text = "继续下一层（上楼）"
+		next.custom_minimum_size = Vector2(170, 40)
 		next.pressed.connect(_begin_ascend)
 		row.add_child(next)
+	else:
+		var chapter := Button.new()
+		chapter.text = "返回章节地图"
+		chapter.custom_minimum_size = Vector2(150, 40)
+		chapter.pressed.connect(func(): _return_to_chapter_map(clear_layer, GameState.world))
+		row.add_child(chapter)
 	var shop_btn := Button.new()
 	shop_btn.text = "升级商店"
 	shop_btn.custom_minimum_size = Vector2(120, 40)
 	shop_btn.pressed.connect(func(): _show_shop())
 	row.add_child(shop_btn)
 	var menu := Button.new()
-	menu.text = "回到主菜单"
+	menu.text = "返回主菜单"
 	menu.custom_minimum_size = Vector2(130, 40)
 	menu.pressed.connect(_leave_clear_to_menu)
 	row.add_child(menu)
@@ -2369,6 +2410,19 @@ func _leave_clear_to_menu() -> void:
 		clear_layer = null
 	GameState.run_state = GameState.RunState.MENU
 	_show_menu()
+
+## 结算页的“返回章节地图”：先回主菜单，再把指定世界的章节地图叠在上面，
+## 这样章节地图的“返回”仍然弹回主菜单。
+func _return_to_chapter_map(from_layer = null, p_world: int = 0) -> void:
+	if from_layer != null and is_instance_valid(from_layer):
+		_pop_modal(from_layer)
+		if from_layer == clear_layer:
+			clear_layer = null
+	GameState.run_state = GameState.RunState.MENU
+	SaveManager.save_run()
+	_show_menu()
+	var w := p_world if p_world > 0 else GameState.world
+	_show_level_select(w)
 
 func _fade_to_black(duration: float) -> void:
 	if screen_fade == null:
@@ -2482,7 +2536,7 @@ func _show_end_panel(title: String, desc: String) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_child(row)
 	var retry := Button.new()
-	retry.text = "重开本关"
+	retry.text = "立即重试"
 	retry.pressed.connect(func():
 		_pop_modal(layer)
 		GameState.warnings = 0
@@ -2502,6 +2556,10 @@ func _show_end_panel(title: String, desc: String) -> void:
 		_show_menu()
 	)
 	row.add_child(quit)
+	var chapter_btn := Button.new()
+	chapter_btn.text = "章节地图"
+	chapter_btn.pressed.connect(func(): _return_to_chapter_map(layer, GameState.world))
+	row.add_child(chapter_btn)
 
 func _nearest_tyrant(max_dist: float) -> Node2D:
 	if tyrant == null or not is_instance_valid(tyrant):
@@ -2704,17 +2762,48 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not quiz.visible:
 			_show_pause_menu()
 
+## 暂停菜单：世界冻结 + 画面暗化，只做“继续 / 设置 / 操作说明 / 返回主菜单”。
+## 返回主菜单会二次确认并自动保存；答题中的 ESC 由 quiz_ui 处理为起身，不进这里。
 func _show_pause_menu() -> void:
+	for m in modal_stack:
+		if is_instance_valid(m) and m.has_meta("pause"):
+			return
 	var prev_paused := get_tree().paused
 	get_tree().paused = true
 	var layer := CanvasLayer.new()
+	layer.set_meta("pause", true)
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_push_modal(layer)
-	var close_pause := func() -> void:
+	var menu: PauseMenu = PauseMenuScript.new()
+	menu.resume_requested.connect(func() -> void:
+		get_tree().paused = prev_paused
+		_pop_modal(layer))
+	menu.settings_requested.connect(func() -> void: SettingsUi.open(self))
+	menu.help_requested.connect(func() -> void: SettingsUi.open(self, "controls"))
+	menu.dev_import_requested.connect(func() -> void:
 		get_tree().paused = prev_paused
 		_pop_modal(layer)
+		_import_bank())
+	menu.main_menu_requested.connect(func() -> void:
+		# 先存档再退回主菜单；主菜单“继续游戏”会读取这份进度。
+		SaveManager.save_run()
+		get_tree().paused = prev_paused
+		_pop_modal(layer)
+		GameState.run_state = GameState.RunState.MENU
+		_show_menu())
+	layer.add_child(menu)
+
+## 图鉴 / 回看：先把“重历开场”收进来；结局回看等结局记录接入后再解锁。
+func _show_archive_menu() -> void:
+	for m in modal_stack:
+		if is_instance_valid(m) and m.has_meta("archive"):
+			return
+	var layer := CanvasLayer.new()
+	layer.set_meta("archive", true)
+	_push_modal(layer)
+	var close_archive := func() -> void: _pop_modal(layer)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.5)
+	dim.color = Color(0.0, 0.0, 0.0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 	var center := CenterContainer.new()
@@ -2722,46 +2811,29 @@ func _show_pause_menu() -> void:
 	UiTheme.apply(center)
 	layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(300, 340)
+	panel.custom_minimum_size = Vector2(420, 0)
 	center.add_child(panel)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
 	panel.add_child(vbox)
 	var title := Label.new()
-	title.text = "暂停"
-	title.add_theme_font_size_override("font_size", 28)
+	title.text = "图鉴 / 回看"
+	title.add_theme_font_size_override("font_size", 26)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
-	var settings_btn := Button.new()
-	settings_btn.text = "设置"
-	settings_btn.focus_mode = Control.FOCUS_NONE
-	settings_btn.pressed.connect(func(): SettingsUi.open(self))
-	vbox.add_child(settings_btn)
-	for item in [
-		["继续", func(): close_pause.call()],
-		["保存进度", func():
-			var ok := SaveManager.save_run()
-			hud.toast("保存成功" if ok else "保存失败")
-			close_pause.call()],
-		["读取进度", func():
-			if SaveManager.load_run():
-				_setup_level()
-				hud.toast("读取成功")
-			else:
-				hud.toast("没有存档")
-			close_pause.call()],
-		["导入题库（开发）", func(): close_pause.call(); _import_bank()] if DevMode.enabled and DevMode.import_bank else [],
-		["主菜单", func():
-			close_pause.call()
-			GameState.run_state = GameState.RunState.MENU
-			_show_menu()],
-	]:
-		if item.is_empty():
-			continue
-		var btn := Button.new()
-		btn.text = item[0]
-		btn.pressed.connect(item[1])
-		vbox.add_child(btn)
+	var intro_btn := _menu_button("重历开场", UiTheme.COL_CYAN, false, func():
+		_pop_modal(layer)
+		if menu_layer != null and is_instance_valid(menu_layer):
+			_pop_modal(menu_layer)
+			menu_layer = null
+		_play_intro(true))
+	vbox.add_child(intro_btn)
+	var ending_btn := _menu_button("结局回看", UiTheme.COL_ORANGE, false, func() -> void: pass)
+	ending_btn.disabled = true
+	ending_btn.text = "结局回看（通关后解锁）" if not GameState.game_cleared else "结局回看（尚未接入）"
+	vbox.add_child(ending_btn)
+	var close_btn := _menu_button("关闭", UiTheme.COL_CYAN, false, close_archive)
+	vbox.add_child(close_btn)
 
 func _show_shop() -> void:
 	for m in modal_stack:
@@ -2962,13 +3034,11 @@ func _show_menu() -> void:
 	buttons.add_theme_constant_override("separation", 9)
 	vbox.add_child(buttons)
 	var menu_buttons: Array[Button] = []
+	var has_save := SaveManager.has_save()
 
-	var start := _menu_button("开始游戏", UiTheme.COL_GOLD, true, func(): _show_level_select())
-	buttons.add_child(start)
-	menu_buttons.append(start)
-
-	if SaveManager.has_save():
-		var load_btn := _menu_button("继续游戏", UiTheme.COL_GREEN, false, func():
+	# 主按钮：有档案时“继续游戏”，没有档案时“新游戏”。
+	if has_save:
+		var load_btn := _menu_button("继续游戏", UiTheme.COL_GOLD, true, func():
 			if SaveManager.load_run():
 				_pop_modal(menu_layer)
 				menu_layer = null
@@ -2976,17 +3046,30 @@ func _show_menu() -> void:
 				hud.toast("已读取存档 · 第 %d 层" % GameState.level))
 		buttons.add_child(load_btn)
 		menu_buttons.append(load_btn)
+	else:
+		var start := _menu_button("新游戏", UiTheme.COL_GOLD, true, func(): _show_level_select())
+		buttons.add_child(start)
+		menu_buttons.append(start)
 
-	var intro_btn := _menu_button("重历开场", UiTheme.COL_CYAN, false, func():
-		_pop_modal(menu_layer)
-		menu_layer = null
-		_play_intro(true))
-	buttons.add_child(intro_btn)
-	menu_buttons.append(intro_btn)
+	var map_btn := _menu_button("章节地图", UiTheme.COL_CYAN, false, func(): _show_level_select())
+	buttons.add_child(map_btn)
+	menu_buttons.append(map_btn)
 
-	var shop_btn := _menu_button("升级商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func(): _show_shop())
+	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func(): _show_shop())
 	buttons.add_child(shop_btn)
 	menu_buttons.append(shop_btn)
+
+	var archive_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func(): _show_archive_menu())
+	buttons.add_child(archive_btn)
+	menu_buttons.append(archive_btn)
+
+	var settings_btn := _menu_button("设置", UiTheme.COL_CYAN, false, func(): SettingsUi.open(self))
+	buttons.add_child(settings_btn)
+	menu_buttons.append(settings_btn)
+
+	var quit_btn := _menu_button("退出", UiTheme.COL_RED, false, func(): get_tree().quit())
+	buttons.add_child(quit_btn)
+	menu_buttons.append(quit_btn)
 
 	if DevMode.enabled and DevMode.import_bank:
 		var import_btn := _menu_button("导入题库（开发）", UiTheme.COL_ORANGE, false, func(): _import_bank())

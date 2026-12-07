@@ -438,14 +438,34 @@ func _ready() -> void:
 	await get_tree().create_timer(0.25, true).timeout
 	_check(is_equal_approx(GameState.play_time, t_before), "pause: play_time frozen (%.3f)" % (GameState.play_time - t_before), failures)
 	var resume_btn: Button = null
+	var pause_labels: Array[String] = []
 	for m in get_tree().get_nodes_in_group("ui_modal"):
 		for btn in m.find_children("*", "Button", true, false):
-			if (btn as Button).text == "继续":
+			pause_labels.append((btn as Button).text)
+			if (btn as Button).text == "继续游戏":
 				resume_btn = btn
+	_check(pause_labels.has("设置") and pause_labels.has("操作说明") and pause_labels.has("返回主菜单"),
+		"pause: compact menu has resume/settings/help/main-menu (%s)" % str(pause_labels), failures)
 	if resume_btn != null:
 		resume_btn.emit_signal("pressed")
 	await get_tree().process_frame
 	_check(not get_tree().paused, "pause: resume unpauses", failures)
+
+	# ESC 在暂停菜单里等于继续游戏
+	inst._show_pause_menu()
+	await get_tree().process_frame
+	var pause_menu: Node = null
+	for m in get_tree().get_nodes_in_group("ui_modal"):
+		if m.has_meta("pause"):
+			pause_menu = m.get_child(0) if m.get_child_count() > 0 else null
+	if pause_menu != null:
+		var cancel_ev := InputEventAction.new()
+		cancel_ev.action = "ui_cancel"
+		cancel_ev.pressed = true
+		pause_menu._unhandled_input(cancel_ev)
+	await get_tree().process_frame
+	_check(not get_tree().paused, "pause: ESC resumes", failures)
+	_check(inst.modal_stack.is_empty(), "pause: ESC pops modal (%d)" % inst.modal_stack.size(), failures)
 	_check(inst.world_modulate != null and inst.world_modulate.visible, "lighting: canvas modulate active", failures)
 	var player_light := false
 	for c in inst.player.get_children():
@@ -923,6 +943,35 @@ func _ready() -> void:
 		_check(inst.player.position.distance_to(asc_b) < 6.0, "ascend: walk reaches blocked waypoint (%.1f)" % inst.player.position.distance_to(asc_b), failures)
 		_check(not watch_inside, "ascend: detours around obstacle without entering", failures)
 		watch_inst = null
+
+	# 暂停 → 返回主菜单：确认后自动保存并回到主菜单
+	GameState.run_state = GameState.RunState.EXPLORING
+	inst._show_pause_menu()
+	await get_tree().process_frame
+	var back_btn: Button = null
+	for m in get_tree().get_nodes_in_group("ui_modal"):
+		for btn in m.find_children("*", "Button", true, false):
+			if (btn as Button).text == "返回主菜单":
+				back_btn = btn
+	_check(back_btn != null, "pause: return-to-menu button exists", failures)
+	if back_btn != null:
+		back_btn.emit_signal("pressed")
+		await get_tree().process_frame
+		_check(get_tree().paused, "pause: confirm keeps world frozen", failures)
+		var confirm_yes: Button = null
+		for m in get_tree().get_nodes_in_group("ui_modal"):
+			for btn in m.find_children("*", "Button", true, false):
+				if (btn as Button).text == "保存并返回":
+					confirm_yes = btn
+		_check(confirm_yes != null, "pause: confirm dialog offers save & return", failures)
+		if confirm_yes != null:
+			confirm_yes.emit_signal("pressed")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(GameState.run_state == GameState.RunState.MENU, "pause: confirm switches to menu state", failures)
+			_check(inst.menu_layer != null and is_instance_valid(inst.menu_layer), "pause: main menu rebuilt", failures)
+			_check(SaveManager.has_save(), "pause: auto-saved before returning", failures)
+			_check(not get_tree().paused, "pause: unpaused after returning", failures)
 
 	if failures.is_empty():
 		print("FLOW_TEST: ALL PASSED")
