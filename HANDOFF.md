@@ -3,8 +3,8 @@
 - 更新时间：2026-12-08
 - 最后操作：opencode（全人物基础移速提高 1.5 倍、冲刺能量恢复速度翻倍）
 - 分支：main
-- 本轮功能提交：待提交（全人物移速与冲刺恢复提速）；前项 `79a21e1` 将疾行徽章上架星星商店
-- 已推送 origin/main：`79a21e1`
+- 本轮功能提交：`6efb945`（全人物移速与冲刺恢复提速）；前项 `79a21e1` 将疾行徽章上架星星商店
+- 已推送 origin/main：`6efb945`
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
