@@ -3,8 +3,8 @@
 - 更新时间：2026-12-07
 - 最后操作：opencode（将疾行徽章加入星星商店，8★限购）
 - 分支：main
-- 本轮功能提交：`12d9a9d`（加入疾行徽章装备原型与冲刺连携）；前项 `e3ce758` 完成普通 Shift 瞬时冲刺
-- 已推送 origin/main：`12d9a9d`
+- 本轮功能提交：`79a21e1`（将疾行徽章上架星星商店）；前项 `12d9a9d` 加入装备原型与冲刺连携
+- 已推送 origin/main：`79a21e1`
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
