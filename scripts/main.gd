@@ -3349,60 +3349,6 @@ func _ensure_active_profile() -> bool:
 		SaveManager.select_latest_slot()
 	return SaveManager.has_save()
 
-func _show_more_menu() -> void:
-	var layer := CanvasLayer.new()
-	layer.set_meta("more_menu", true)
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	_push_modal(layer)
-	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.82)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	UiTheme.apply(center)
-	layer.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(380, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	panel.add_child(box)
-	var title := Label.new()
-	title.text = "更多功能"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", UiTheme.COL_GREEN)
-	box.add_child(title)
-	box.add_child(HSeparator.new())
-	var close_layer := func() -> void: _pop_modal(layer)
-	var bag_btn := _menu_button("背包 / 装备", UiTheme.COL_GOLD, true, func():
-		close_layer.call()
-		_show_inventory())
-	box.add_child(bag_btn)
-	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func():
-		close_layer.call()
-		if _ensure_active_profile():
-			_show_shop()
-		else:
-			hud.toast("还没有档案——先新建一个")
-			_show_archives(true))
-	box.add_child(shop_btn)
-	var archive_btn := _menu_button("档案管理", UiTheme.COL_PURPLE, false, func():
-		close_layer.call()
-		_show_archives(false))
-	box.add_child(archive_btn)
-	var look_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func():
-		close_layer.call()
-		_show_archive_menu())
-	box.add_child(look_btn)
-	if DevMode.enabled and DevMode.import_bank:
-		box.add_child(_menu_button("导入题库（开发）", UiTheme.COL_ORANGE, false, func():
-			close_layer.call()
-			_import_bank()))
-	box.add_child(_menu_button("退出游戏", UiTheme.COL_RED, false, func(): get_tree().quit()))
-	box.add_child(_menu_button("返回", UiTheme.COL_CYAN, false, close_layer))
-
 func _show_inventory() -> void:
 	var layer := CanvasLayer.new()
 	layer.set_meta("inventory", true)
@@ -3599,81 +3545,130 @@ func _show_menu() -> void:
 	left_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	identity.add_child(left_footer)
 
-	# 右侧校务终端：收纳所有功能入口，重点动作与辅助操作层级分明。
+	# 右侧主操作台：继续/开始是唯一主 CTA；章节与商店为并列目的地，
+	# 背包、档案、图鉴放在低强调度的底栏，不再用等高按钮堆成长列表。
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(500, 0)
+	panel.custom_minimum_size = Vector2(520, 0)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.45, 0.58, 0.48), Color(0.025, 0.045, 0.039, 0.94), 2))
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.45, 0.58, 0.48), Color(0.025, 0.045, 0.039, 0.96), 2))
 	layout.add_child(panel)
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 12)
 	panel.add_child(vbox)
 
 	var menu_heading := Label.new()
-	menu_heading.text = "校务终端   /   MAIN MENU"
-	menu_heading.add_theme_font_size_override("font_size", 16)
+	menu_heading.text = "夜间值班室　/　NIGHT SHIFT"
+	menu_heading.add_theme_font_size_override("font_size", 15)
 	menu_heading.add_theme_color_override("font_color", UiTheme.COL_GREEN)
 	vbox.add_child(menu_heading)
-
-	var menu_rule := HSeparator.new()
-	vbox.add_child(menu_rule)
-
-	var buttons := VBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 9)
-	vbox.add_child(buttons)
 	var menu_buttons: Array[Button] = []
 	var has_save := SaveManager.has_any_save()
+	var active_save := SaveManager.has_save()
+	vbox.add_child(HSeparator.new())
 
-	# 主按钮：有档案时“继续游戏”，没有档案时“新游戏”。
+	# 主档案卡：避免把“继续”和“新游戏”做成两个同权重大按钮。
+	var resume_card := PanelContainer.new()
+	resume_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_card.add_theme_stylebox_override("panel",
+		UiTheme.panel_style(UiTheme.COL_GOLD, Color(0.10, 0.12, 0.095, 0.96), 2))
+	vbox.add_child(resume_card)
+	var resume_box := VBoxContainer.new()
+	resume_box.add_theme_constant_override("separation", 7)
+	resume_card.add_child(resume_box)
+	var resume_kicker := Label.new()
+	resume_kicker.text = "当前档案　/　LAST CHECKPOINT" if active_save else "新生登记　/　NEW FILE"
+	resume_kicker.add_theme_font_size_override("font_size", 12)
+	resume_kicker.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	resume_box.add_child(resume_kicker)
+	var resume_summary := Label.new()
+	if active_save:
+		resume_summary.text = "第 %d 层　·　%s　·　★ %d" % [
+			GameState.level, GameState.world_title(GameState.level), GameState.stars]
+	else:
+		resume_summary.text = "建立一份新档案，开始你的夜间自习"
+	resume_summary.add_theme_font_size_override("font_size", 17)
+	resume_summary.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	resume_box.add_child(resume_summary)
+	var resume_actions := HBoxContainer.new()
+	resume_actions.add_theme_constant_override("separation", 8)
+	resume_box.add_child(resume_actions)
 	if has_save:
-		var load_btn := _menu_button("继续游戏", UiTheme.COL_GOLD, true, func():
+		var load_btn := _menu_button("继续上次游戏", UiTheme.COL_GOLD, true, func():
 			if _ensure_active_profile() and SaveManager.load_run():
 				_pop_modal(menu_layer)
 				menu_layer = null
 				GameState.run_state = GameState.RunState.EXPLORING
 				_setup_level()
 				hud.toast("已读取档案 %d · 第 %d 层" % [SaveManager.active_slot, GameState.level]))
-		buttons.add_child(load_btn)
+		load_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		load_btn.custom_minimum_size.y = 58
+		load_btn.add_theme_font_size_override("font_size", 20)
+		resume_actions.add_child(load_btn)
 		menu_buttons.append(load_btn)
-
-		var new_btn := _menu_button("新游戏", UiTheme.COL_GREEN, false, func(): _show_archives(true))
-		buttons.add_child(new_btn)
-		menu_buttons.append(new_btn)
+		resume_actions.add_child(_menu_link_button("新建档案", func(): _show_archives(true)))
 	else:
-		var start := _menu_button("新游戏", UiTheme.COL_GOLD, true, func(): _show_archives(true))
-		buttons.add_child(start)
+		var start := _menu_button("开始游戏　→", UiTheme.COL_GOLD, true, func(): _show_archives(true))
+		start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		start.custom_minimum_size.y = 62
+		start.add_theme_font_size_override("font_size", 22)
+		resume_actions.add_child(start)
 		menu_buttons.append(start)
 
-	var map_btn := _menu_button("章节地图", UiTheme.COL_CYAN, false, func():
+	var destination_heading := Label.new()
+	destination_heading.text = "前往　/　DESTINATIONS"
+	destination_heading.add_theme_font_size_override("font_size", 12)
+	destination_heading.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	vbox.add_child(destination_heading)
+	var destination_row := HBoxContainer.new()
+	destination_row.add_theme_constant_override("separation", 10)
+	vbox.add_child(destination_row)
+	var map_btn := _menu_button("章节地图\n选择楼层", UiTheme.COL_CYAN, false, func():
 		if not _ensure_active_profile():
 			hud.toast("还没有档案——先新建一个")
 			_show_archives(true)
 			return
 		_show_level_select())
-	buttons.add_child(map_btn)
+	map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_btn.custom_minimum_size.y = 74
+	map_btn.add_theme_font_size_override("font_size", 17)
+	destination_row.add_child(map_btn)
+	var shop_btn := _menu_button("星星商店\n★ %d" % GameState.stars, UiTheme.COL_PURPLE, false, func():
+		if not _ensure_active_profile():
+			hud.toast("还没有档案——先新建一个")
+			_show_archives(true)
+			return
+		_show_shop())
+	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_btn.custom_minimum_size.y = 74
+	shop_btn.add_theme_font_size_override("font_size", 17)
+	destination_row.add_child(shop_btn)
 	menu_buttons.append(map_btn)
-
-	var more_btn := _menu_button("更多", UiTheme.COL_PURPLE, false, func(): _show_more_menu())
-	buttons.add_child(more_btn)
-	menu_buttons.append(more_btn)
-
-	for i in menu_buttons.size():
-		var button: Button = menu_buttons[i]
-		button.custom_minimum_size.y = 58 if i == 0 else 48
-		button.add_theme_font_size_override("font_size", 20 if i == 0 else 17)
-	buttons.add_theme_constant_override("separation", 6)
+	menu_buttons.append(shop_btn)
 
 	vbox.add_child(HSeparator.new())
-
+	var utility_row := HBoxContainer.new()
+	utility_row.add_theme_constant_override("separation", 4)
+	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(utility_row)
+	utility_row.add_child(_menu_link_button("背包 / 装备", func(): _show_inventory()))
+	utility_row.add_child(_menu_link_button("档案管理", func(): _show_archives(false)))
+	utility_row.add_child(_menu_link_button("图鉴回看", func(): _show_archive_menu()))
+	if DevMode.enabled and DevMode.import_bank:
+		utility_row.add_child(_menu_link_button("导入题库", func(): _import_bank()))
+	var utility_footer := HBoxContainer.new()
+	utility_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(utility_footer)
 	var tip := Label.new()
-	tip.text = "按 F 学习 · 通关后永久解锁下一层"
+	tip.text = "按 F 学习　·　通关后永久解锁下一层"
+	tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	tip.add_theme_font_size_override("font_size", 12)
-	vbox.add_child(tip)
+	utility_footer.add_child(tip)
+	utility_footer.add_child(_menu_link_button("退出", func(): get_tree().quit(), UiTheme.COL_RED))
 
-	# 终端淡入 + 标题弹入 + 菜单项错峰出现
+	# 操作台与目的地卡错峰淡入，主档案卡优先出现。
 	panel.modulate.a = 0.0
 	var pt := create_tween()
 	pt.tween_property(panel, "modulate:a", 1.0, 0.22)
@@ -3687,7 +3682,7 @@ func _show_menu() -> void:
 		b.modulate.a = 0.0
 		b.scale = Vector2(0.96, 0.96)
 		var bt := create_tween()
-		bt.tween_interval(0.05 + 0.06 * i)
+		bt.tween_interval(0.04 + 0.04 * i)
 		bt.tween_property(b, "modulate:a", 1.0, 0.18)
 		bt.parallel().tween_property(b, "scale", Vector2.ONE, 0.18)
 
@@ -4287,4 +4282,18 @@ func _menu_button(label: String, accent: Color, big: bool, on_press: Callable) -
 		b.text = label
 		var tw := b.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(b, "scale", Vector2.ONE, 0.12))
+	return b
+
+func _menu_link_button(label: String, on_press: Callable, color: Color = UiTheme.COL_TEXT_DIM) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.flat = true
+	b.custom_minimum_size = Vector2(0, 38)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", color)
+	b.add_theme_color_override("font_hover_color", UiTheme.COL_GOLD)
+	b.add_theme_color_override("font_pressed_color", UiTheme.COL_TEXT)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(on_press)
 	return b
