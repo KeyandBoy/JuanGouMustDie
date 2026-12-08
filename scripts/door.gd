@@ -9,6 +9,7 @@ var auto_opened := false
 var anim := 0.0
 var body: StaticBody2D
 var shape: CollisionShape2D
+var _defer_close_collision := false
 
 func _ready() -> void:
 	add_to_group("doors")
@@ -51,7 +52,13 @@ func set_open(v: bool, auto := false, opener_pos: Variant = null) -> void:
 		auto_opened = auto
 	else:
 		auto_opened = false
-	shape.disabled = v
+	if v:
+		shape.disabled = true
+		_defer_close_collision = false
+	else:
+		var player := get_tree().get_first_node_in_group("player")
+		_defer_close_collision = player != null and door_rect_world().grow(6.0).has_point(player.position)
+		shape.disabled = _defer_close_collision
 	if map != null and map.has_method("refresh_door_blockers"):
 		map.refresh_door_blockers()
 	queue_redraw()
@@ -63,9 +70,6 @@ func _face_away(p: Vector2) -> void:
 
 func toggle_from_player() -> bool:
 	var player := get_tree().get_first_node_in_group("player")
-	if is_open:
-		if player != null and door_rect_world().grow(6.0).has_point(player.position):
-			return false
 	var will_open := not is_open
 	if will_open and player != null:
 		_face_away(player.position)
@@ -109,6 +113,11 @@ func _try_slam() -> void:
 			map.door_slam.emit()
 
 func _process(delta: float) -> void:
+	if _defer_close_collision and not is_open:
+		var player := get_tree().get_first_node_in_group("player")
+		if player == null or not door_rect_world().grow(6.0).has_point(player.position):
+			_defer_close_collision = false
+			shape.disabled = false
 	var target := 1.0 if is_open else 0.0
 	if not is_equal_approx(anim, target):
 		anim = move_toward(anim, target, delta / 0.15)

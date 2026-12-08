@@ -53,6 +53,7 @@ const HELL_ROLES := {
 const CAMERA_ROOM_MIN_ZOOM := 0.55
 const CAMERA_ROOM_PADDING := Vector2(180.0, 140.0)
 const CAMERA_ROOM_EXIT_MARGIN := 18.0
+const DOOR_INTERACT_RANGE := 72.0
 ## 镜头边界就用地图矩形（四周已经补了 MAP_PAD 格实体，不会露出空白）
 const CAMERA_LIMIT_MARGIN := 0.0
 
@@ -1518,14 +1519,14 @@ func _update_prompt() -> void:
 		hud.set_prompt("学习中…（F 暂停 · ESC 起身）")
 		return
 	if studying and study_paused:
-		var pd := _nearest_door(44.0)
+		var pd := _nearest_door(DOOR_INTERACT_RANGE)
 		if pd != null:
 			hud.set_prompt("按 E 关门" if pd.is_open else "按 E 开门")
 		else:
 			hud.set_prompt("学习已暂停（F 继续 · ESC 起身）")
 		return
 	var desk := _nearest_desk(40.0)
-	var door := _nearest_door(44.0)
+	var door := _nearest_door(DOOR_INTERACT_RANGE)
 	if door != null and (desk == null or player.position.distance_to(door.position) <= player.position.distance_to(desk.position)):
 		hud.set_prompt("按 E 关门" if door.is_open else "按 E 开门")
 	elif desk != null:
@@ -1539,11 +1540,10 @@ func _update_prompt() -> void:
 func _on_player_interact() -> void:
 	if GameState.run_state == GameState.RunState.QUIZ:
 		return
-	var door := _nearest_door(44.0)
+	var door := _nearest_door(DOOR_INTERACT_RANGE)
 	if door == null:
 		return
-	if not door.toggle_from_player():
-		hud.toast("你堵在门口，先挪开")
+	door.toggle_from_player()
 
 func _stop_study() -> void:
 	studying = false

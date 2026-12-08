@@ -569,6 +569,24 @@ func _ready() -> void:
 	var d0: Node2D = inst.map.door_nodes[0]
 	d0.set_open(false)
 	var nsign := Vector2(0.0, -1.0) if d0.axis == "h" else Vector2(-1.0, 0.0)
+	inst.player.position = d0.position + nsign * 60.0
+	_check(inst._nearest_door(inst.DOOR_INTERACT_RANGE) == d0,
+		"door: interaction range reaches 72px (player at 60px)", failures)
+	inst._on_player_interact()
+	_check(d0.is_open, "door: opens from extended interaction range", failures)
+	inst.player.position = d0.position + nsign * 10.0
+	inst._on_player_interact()
+	_check(not d0.is_open and d0._defer_close_collision and d0.shape.disabled,
+		"door: closes while player occupies doorway and defers collision", failures)
+	inst._on_player_interact()
+	_check(d0.is_open, "door: reopens while player still occupies doorway", failures)
+	inst._on_player_interact()
+	_check(not d0.is_open and d0._defer_close_collision,
+		"door: can close again while player still occupies doorway", failures)
+	inst.player.position = d0.position + nsign * 32.0
+	d0._process(0.016)
+	_check(not d0._defer_close_collision and not d0.shape.disabled,
+		"door: collision restores after player exits doorway", failures)
 	inst.player.position = d0.position + nsign * 20.0
 	var ok_open: bool = d0.toggle_from_player()
 	_check(ok_open and d0.is_open, "door opens via player toggle", failures)
@@ -589,7 +607,7 @@ func _ready() -> void:
 
 	inst.player.position = d0.position + nsign * 10.0
 	var self_block: bool = d0.toggle_from_player()
-	_check(not self_block and d0.is_open, "self-block: cannot close while standing in doorway", failures)
+	_check(self_block and not d0.is_open, "self-block: player can close door while standing in doorway", failures)
 
 	for s in get_tree().get_nodes_in_group("students"):
 		s.state = "patrol"
