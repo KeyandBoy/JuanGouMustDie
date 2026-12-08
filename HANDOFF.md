@@ -1,9 +1,9 @@
 # HANDOFF（双工具交接状态）
 
 - 更新时间：2026-12-08
-- 最后操作：opencode（第二层音频 P2：clear/gameover 短句 + 安全屋 / 宝库 / 三拾取）
+- 最后操作：opencode（第二层音频：补规格 4.1~4.4 余项事件音 + 空虚心跳层）
 - 分支：main
-- 本轮功能提交：`334fee3`（第二层音频 P2）；前项 `8d22298` P1 收尾、`abd62ef` 放宽门交互
+- 本轮功能提交：`e919f60`（规格余项 9 素材 + 心跳层）；前项 `334fee3` 音频 P2、`8d22298` P1 收尾
 - 已推送 origin/main：以 `git log -1` 为准（本条 docs 提交即最新 HEAD）；功能提交 `334fee3` 已推送
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
@@ -44,6 +44,11 @@
 
 ## 本轮已完成
 
+- **第二层音频：补规格 4.1~4.4 余项事件音 + 空虚心跳层（2026-12-08，opencode，`e919f60`）**：
+  - 9 个素材（全 Freesound CC0，只做切片 / 叠轨 / 变速）：`dungeon/gaze_start`（0.6s 高频耳鸣）、`dungeon/alert_gasp`（0.9s 吸气 + 金属）、`pyramid/lock_on`（1.2s 低频冲击 + 刀声）、`pyramid/slash`（0.7s 风切 + 闷撞）、`dungeon/hit_dull`（0.6s 闷响 + 耳鸣）、`pickup/shard`（0.9s 玻璃 + 耳语）、`dungeon/heartbeat_fast`（0.73s 循环，1.35× 提速）、`ui/quiz_tick`（0.08s）、`ui/quiz_timeout`（1.2s 三声滴答 + 电流尾）；授权表 +9 行。
+  - `audio_manager.gd`：`PICKUP_PATHS` 增 `shard`；`play_gaze_start / alert_gasp / lock_on / slash(pos) / hit_dull / quiz_tick / quiz_timeout`；新增 `_heartbeat` 层与 `_update_heartbeat()`（**第二层 + 空虚 <20 + 非安全屋**才响，音量 −18→−8dB、音高 1.0→1.3 随空虚下降递进，安全屋 / 回复后自动停）。
+  - 只给素材与 API，**不接敌人 AI / 答题 / 拾取逻辑**（等对应机制落地直接调用）。
+  - 验证：`_dungeon_audio_probe` + `flow_test` / `_stalkerprobe` / `student_test` / `tutorial_test` / `_d_probe` / `_dungeon_probe` / `_world_probe` 全绿。
 - **第二层音频 P2：clear/gameover 短句 + 安全屋 / 宝库 / 三拾取（2026-12-08，opencode，`334fee3`）**：
   - `assets/music/dungeon_clear.ogg`（10s，「空洞的胜利」= xkeril "Airy sad drone" CC0 取稳定窗，故意不落到主和弦）、`dungeon_gameover.ogg`（10s，「下沉」= bassimat "Hollow Abyss Drone" + 7.2s 处 `door_far` −18dB，末 3.2s 淡出）；catalog 两首改 `active` + license → **在用 18 / 备用 4 / 待补 5**，第二层八条曲目全齐。
   - 新 SFX：`dungeon/safe_door`（swiftoid 门锁）、`dungeon/vault`（Vrymaa + Pixeliota 错开 0.3s 叠轨）、`pickup/{battery,water,mirror}`；安全屋持续循环交给 `dungeon_safe` BGM，不另做 `safe_loop`。
@@ -387,7 +392,7 @@
 1. ~~**第二层 P2 污染链**~~ **已完成（2026-12-01，见「本轮已完成」）**：HUD 紫条、全屏降饱和、敌人倍率、四档症状、`_contam_probe` / `_contam_shot`。
 2. **第二层 P3（下一轮优先）**：学习值 50% 硬卡 + 钥匙生成（`STUDY_GATE_RATIO` 已在 `game_state.gd` 备好）、楼梯门禁、难度三项叠加（档位上移 / 每题限时 / 单题收益），以及 4 种降难度道具。
 3. **第二层 P4~P7**：伪人（`student.gd` 的 corrupt / gaze / 模仿 / 同步）→ 三角头（听觉锁定 + 慢速追击）→ 背包（1 特殊 + 2 普通，上限 2+4）/ 旧笔记本（15s/层、电池 +5s、打开暂停、污染篡改地图）/ 常驻小地图（只显示当前区域）→ 安全屋 AI 排除、被抓 4 特效、6~10F 铺层。
-4. **音频：P0/P1/P2 全部落地（见 `334fee3`）**，第二层八条曲目已全齐、曲库仅剩 5 条第一层缺口。剩余小题：幻听开门（复用 `door_far`，等机制接线）、混响预设微调、空虚见底心跳加速 / 答题倒计时（等机制）。三角头节点做出来之后把 `play_blade_drag()` 接到它移动逻辑上，并把 `caught_kind_for()` 的名字兜底换成真类型；钥匙/笔记本/宝库/拾取功能做出来时直接调 `play_pickup("key"|"battery"|"water"|"mirror")` / `play_notebook(true|false)` / `play_chalk_snap()` / `play_safe_door()` / `play_vault()`。
+4. **音频：素材与 API 已全部备齐（见 `e919f60`）**，第二层八条曲目全齐、曲库仅剩 5 条第一层缺口。剩下的都是**等机制接线**：伪人 gaze/alert → `play_gaze_start()` / `play_alert_gasp()`；三角头锁定/挥击 → `play_lock_on()` / `play_slash(pos)`；受伤 → `play_hit_dull()`；答题最后 5 秒 / 超时 → `play_quiz_tick()` / `play_quiz_timeout()`；碎片 → `play_pickup("shard")`；钥匙/笔记本/宝库 → `play_pickup("key")` / `play_notebook(true|false)` / `play_chalk_snap()` / `play_vault()`；安全屋 → `play_safe_door()`。空虚 <20 时心跳层已自动接管，无需调用方处理。剩 `混响预设微调` 一项主观听感，可等有试听反馈再动。三角头节点做出来之后把 `play_blade_drag()` 接到移动逻辑，并把 `caught_kind_for()` 的名字兜底换成真类型。
 5. **音频窗口对接点**（已写进 `协作_分文件方案.md`）：P0 之后 `play_caught(kind, by)` / `duck_music()` / `play_blade_drag(pos)` 已是真实 API；`set_world / set_contamination / set_zone` 这一层仍按 `has_method()` 保护。`GameState.in_safe_room` 每帧可读。
 
 **C. 两边共用的注意事项**
