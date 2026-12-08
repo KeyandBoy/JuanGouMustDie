@@ -24,7 +24,7 @@ const RUN_FPS := 18.0
 const IDLE_FPS := 2.4
 const VISUAL_SCALE := 0.78
 
-var speed_walk := 160.0
+var speed_walk := 240.0
 var speed_dash := 620.0
 var dash_duration := 0.18
 var can_move := true
@@ -46,7 +46,7 @@ var passive_speed_mult := 1.0
 var noise_mult := 1.0
 var dash_charge_mult := 1.0
 
-const DASH_CHARGE_RATE := 100.0 / 15.0
+const DASH_CHARGE_RATE := 100.0 / 7.5
 
 func _ready() -> void:
 	add_to_group("player")

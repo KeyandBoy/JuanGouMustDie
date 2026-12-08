@@ -131,8 +131,8 @@ var catch_radius := 30.0
 ## 角色差异乘算前的基准抓人圈（catch_radius 不叠加，每次从基准重算）
 var base_catch_radius := 30.0
 var hear_range := 260.0
-var speed := 80.0
-var chase_speed := 140.0
+var speed := 120.0
+var chase_speed := 210.0
 var facing := Vector2.DOWN
 var state := "patrol"
 var stun_timer := 0.0
@@ -271,8 +271,8 @@ func _reset_base_stats() -> void:
 	vision_angle = 60.0
 	hear_range = 260.0 * buff
 	base_catch_radius = 30.0 * GameState.catch_buff()
-	speed = 80.0 * level_speed_mult * buff
-	chase_speed = 140.0 * level_speed_mult * buff
+	speed = 120.0 * level_speed_mult * buff
+	chase_speed = 210.0 * level_speed_mult * buff
 	var st := _role_stats()
 	if not st.is_empty():
 		_apply_role_stats(st)

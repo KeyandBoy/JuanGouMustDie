@@ -665,10 +665,11 @@ func _ready() -> void:
 	_check(GameState.owns_equipment("dash_overdrive") and GameState.has_equipment("dash_overdrive") and GameState.stars == 0,
 		"equipment: one-time purchase deducts stars and auto-equips", failures)
 	_check(not GameState.purchase_equipment("dash_overdrive"), "equipment: cannot purchase twice", failures)
+	_check(is_equal_approx(inst.player.speed_walk, 240.0), "movement: player base speed is 1.5x", failures)
 	GameState.dash_energy = 0.0
 	inst.player._update_dash(1.0)
 	_check(is_equal_approx(GameState.dash_energy, inst.player.DASH_CHARGE_RATE * 0.5),
-		"equipment: charge rate is halved (%.2f)" % GameState.dash_energy, failures)
+		"equipment: half-rate badge stacks with doubled baseline recharge (%.2f)" % GameState.dash_energy, failures)
 	GameState.dash_energy = 100.0
 	inst.player.face_dir = Vector2.RIGHT
 	inst.player.stun_timer = 0.0
@@ -1008,9 +1009,9 @@ func _ready() -> void:
 	if tyrant_script != null:
 		var ty_probe = tyrant_script.new()
 		ty_probe.setup(null, null, 4)
-		_check(is_equal_approx(ty_probe.speed, 118.4), "tyrant: level 4 speed is 80%% (%.1f)" % ty_probe.speed, failures)
+		_check(is_equal_approx(ty_probe.speed, 177.6), "tyrant: level 4 speed is 80%% (%.1f)" % ty_probe.speed, failures)
 		ty_probe.setup(null, null, 5)
-		_check(is_equal_approx(ty_probe.speed, 126.4), "tyrant: level 5 speed is 80%% (%.1f)" % ty_probe.speed, failures)
+		_check(is_equal_approx(ty_probe.speed, 189.6), "tyrant: level 5 speed is 80%% (%.1f)" % ty_probe.speed, failures)
 		_check(is_equal_approx(float(ty_probe.ATTACK_RECOVER), 3.0), "tyrant: attack recovery +1s", failures)
 		ty_probe.free()
 	else:
