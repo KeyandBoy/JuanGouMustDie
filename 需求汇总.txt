@@ -636,6 +636,13 @@
 - 待定 / 取舍：Freesound 免费预览只有 24kHz（耳鸣 10kHz 贴奈奎斯特，金属偏闷）；三角头节点未做，被抓类型暂按节点名兜底
 - 未做：`dungeon_alert` / `dungeon_quiz` / `pyramid` / `dungeon_safe` 四首、污染跨档音效、区域切换 / 拾取 / 笔记本、安全屋循环、`dungeon_clear` / `dungeon_gameover`
 
+【第二层音频 P1（2026-12-08）】
+- 补齐 P0 未做的四首：`dungeon_alert` / `dungeon_quiz`（同 80 BPM 系列，23.6s）、`dungeon_safe`（心跳 + 底噪 13.8s）、`pyramid`（34 BPM 55.9s）；曲库在用 16 / 备用 4 / 待补 7
+- 区域混响接线：`main.gd` 每帧判 安全屋 / 走廊 / 房间，只在变化时切 `set_reverb_preset()`
+- 新增 9 个事件音：污染跨档 4（25/50/75/100 磁带/倒放人声）、区域切换 `zone_shift`、粉笔断裂 `chalk_snap`、钥匙拾取 `pickup/key`、笔记本开合 `ui/notebook_open|close`；全部 Freesound CC0，已登记授权
+- 代码：`_tick_contam_tier()`、`play_zone_shift / play_pickup / play_chalk_snap / play_notebook`；`main.gd` 用 `zone_index_at()` 变化触发区域切换
+- 仍未做（P2）：`dungeon_clear` / `dungeon_gameover`、安全屋循环、宝库、电池/净水/镜片拾取、幻听开门、混响微调
+
 【第三层世界设计定稿（2026-11-08）】
 - 详细方案见 `设计_第三层世界_11-15F.md`；本轮只出文档，不动代码
 - 范围：**11~15F**，还是"上楼"（第一层 1~5F 学校 / 第二层 6~10F 地牢 / 第三层 11~15F 地狱）

@@ -1,10 +1,10 @@
 # HANDOFF（双工具交接状态）
 
 - 更新时间：2026-12-08
-- 最后操作：opencode（放宽门交互距离，允许玩家挡门时开关门）
+- 最后操作：opencode（第二层音频 P1 收尾：污染跨档 / 区域切换 / 拾取 / 笔记本 / 粉笔）
 - 分支：main
-- 本轮功能提交：`abd62ef`（放宽门交互并允许玩家挡门时操作）；前项 `2786a30` 按确认方案重做沉浸式主菜单
-- 已推送 origin/main：`abd62ef`
+- 本轮功能提交：`8d22298`（第二层音频 P1 收尾）；前项 `abd62ef` 放宽门交互、`2786a30` 沉浸式主菜单
+- 已推送 origin/main：`36c08d1`；`8d22298` 待推（`git -c http.proxy= -c https.proxy= push` 可用）
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
@@ -44,6 +44,12 @@
 
 ## 本轮已完成
 
+- **第二层音频 P1 收尾：污染跨档 / 区域切换 / 拾取 / 笔记本 / 粉笔（2026-12-08，opencode，`8d22298`）**：
+  - 素材 9 个（全 Freesound CC0）：`dungeon/contam_tier_1..4`（0.8s，磁带倒带→倒放人声）、`dungeon/zone_shift`（1.6s 远处门开合）、`dungeon/chalk_snap`（0.6s）、`pickup/key`（1.2s）、`ui/notebook_open|close`；授权表追加 9 行。
+  - `audio_manager.gd`：`_tick_contam_tier()` 在污染跨 25/50/75/100 时各给一声（只升不降、跳档只播最高、回落静默重新武装；档位读 `GameState.contamination`，因为平滑值到不了 1.0）；新增 `play_zone_shift / play_pickup(kind) / play_chalk_snap / play_notebook(open)`。
+  - `main.gd`：`_update_audio_space()` 加 `_audio_zone`，`zone_index_at()` 变化且第二层时播 `zone_shift`；第一层无区（-1）不触发。
+  - 验证：`_dungeon_audio_probe`（新增 9 素材 + P1 事件 + 污染档递进断言）/ `flow_test` / `_stalkerprobe` / `student_test` / `tutorial_test` / `_d_probe` / `_dungeon_probe` 全绿。
+  - 未做（P2）：`dungeon_clear` / `dungeon_gameover`、安全屋循环、宝库、电池/净水/镜片拾取、幻听开门、混响微调。
 - **UI 第六批（2026-12-07，opencode，工作区）**：
   - 3 档案位：1 号位兼容旧 `save_juangou.json`；2/3 号位独立文件；档案管理页支持读取/覆盖重开/删除（均有确认）。
   - 主菜单自动读取当前档案；继续 / 新游戏 / 章节地图 / 星星商店都绑定当前档案。
@@ -375,7 +381,7 @@
 1. ~~**第二层 P2 污染链**~~ **已完成（2026-12-01，见「本轮已完成」）**：HUD 紫条、全屏降饱和、敌人倍率、四档症状、`_contam_probe` / `_contam_shot`。
 2. **第二层 P3（下一轮优先）**：学习值 50% 硬卡 + 钥匙生成（`STUDY_GATE_RATIO` 已在 `game_state.gd` 备好）、楼梯门禁、难度三项叠加（档位上移 / 每题限时 / 单题收益），以及 4 种降难度道具。
 3. **第二层 P4~P7**：伪人（`student.gd` 的 corrupt / gaze / 模仿 / 同步）→ 三角头（听觉锁定 + 慢速追击）→ 背包（1 特殊 + 2 普通，上限 2+4）/ 旧笔记本（15s/层、电池 +5s、打开暂停、污染篡改地图）/ 常驻小地图（只显示当前区域）→ 安全屋 AI 排除、被抓 4 特效、6~10F 铺层。
-4. **音频：下一步 P2 素材**（骨架 + P0 + P1 四首已落地，见 `c28e151`）：污染跨档 4 个音效、区域切换 `zone_shift`、拾取三连、笔记本开合、安全屋循环、`dungeon_clear` / `dungeon_gameover`（曲库仅剩这 7 条 missing）。三角头节点做出来之后把 `play_blade_drag()` 接到它移动逻辑上，并把 `caught_kind_for()` 的名字兜底换成真类型。
+4. **音频：下一步 P2 素材**（P0 + P1 已全部落地，见 `8d22298`）：`dungeon_clear` / `dungeon_gameover`（曲库仅剩这 2 条 missing 的大件）、安全屋循环 `safe_loop`、宝库 `vault`、电池/净水/镜片拾取、幻听开门（可复用 `door_far`）、混响预设微调。三角头节点做出来之后把 `play_blade_drag()` 接到它移动逻辑上，并把 `caught_kind_for()` 的名字兜底换成真类型；钥匙/笔记本功能做出来时直接调 `play_pickup("key")` / `play_notebook(true|false)` / `play_chalk_snap()`。
 5. **音频窗口对接点**（已写进 `协作_分文件方案.md`）：P0 之后 `play_caught(kind, by)` / `duck_music()` / `play_blade_drag(pos)` 已是真实 API；`set_world / set_contamination / set_zone` 这一层仍按 `has_method()` 保护。`GameState.in_safe_room` 每帧可读。
 
 **C. 两边共用的注意事项**
