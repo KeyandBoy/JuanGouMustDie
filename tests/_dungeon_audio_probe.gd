@@ -240,10 +240,19 @@ func _ready() -> void:
 		"res://assets/sfx/dungeon/chalk_snap.ogg",
 		"res://assets/sfx/dungeon/safe_door.ogg",
 		"res://assets/sfx/dungeon/vault.ogg",
+		"res://assets/sfx/dungeon/gaze_start.ogg",
+		"res://assets/sfx/dungeon/alert_gasp.ogg",
+		"res://assets/sfx/dungeon/hit_dull.ogg",
+		"res://assets/sfx/dungeon/heartbeat_fast.ogg",
+		"res://assets/sfx/pyramid/lock_on.ogg",
+		"res://assets/sfx/pyramid/slash.ogg",
+		"res://assets/sfx/ui/quiz_tick.ogg",
+		"res://assets/sfx/ui/quiz_timeout.ogg",
 		"res://assets/sfx/pickup/key.ogg",
 		"res://assets/sfx/pickup/battery.ogg",
 		"res://assets/sfx/pickup/water.ogg",
 		"res://assets/sfx/pickup/mirror.ogg",
+		"res://assets/sfx/pickup/shard.ogg",
 		"res://assets/sfx/ui/notebook_open.ogg",
 		"res://assets/sfx/ui/notebook_close.ogg",
 		"res://assets/sfx/pyramid/blade_drag_loop.ogg",
@@ -268,6 +277,33 @@ func _ready() -> void:
 	_check(am.play_vault(), "event: 宝库开锁能播")
 	_check(am.play_notebook(true), "event: 笔记本开能播")
 	_check(am.play_notebook(false), "event: 笔记本合能播")
+	_check(am.play_pickup("shard"), "event: 碎片拾取能播")
+	_check(am.play_gaze_start(), "event: 伪人凝视开始能播")
+	_check(am.play_alert_gasp(), "event: 伪人发现能播")
+	_check(am.play_lock_on(), "event: 三角头锁定能播")
+	_check(am.play_slash(Vector2.ZERO), "event: 三角头挥击（2D）能播")
+	_check(am.play_hit_dull(), "event: 受伤闷响能播")
+	_check(am.play_quiz_tick(), "event: 答题滴答能播")
+	_check(am.play_quiz_timeout(), "event: 答题超时能播")
+	# 空虚见底心跳层：<20 且非安全屋才响，音高随空虚上升
+	GameState.emptiness = 100.0
+	GameState.in_safe_room = false
+	for i in 5:
+		am._tick_contamination(0.05)
+	_check(not am.heartbeat_active(), "heartbeat: 空虚充足时不响")
+	GameState.emptiness = 4.0
+	for i in 60:
+		am._tick_contamination(0.05)
+	await get_tree().process_frame
+	_check(am.heartbeat_active(), "heartbeat: 空虚见底时响起")
+	var hbp = am.get("_heartbeat")
+	_check(hbp != null and float(hbp.pitch_scale) > 1.2, "heartbeat: 空虚越低音高越高")
+	GameState.in_safe_room = true
+	for i in 5:
+		am._tick_contamination(0.05)
+	_check(not am.heartbeat_active(), "heartbeat: 安全屋静音")
+	GameState.in_safe_room = false
+	GameState.emptiness = 100.0
 	# 污染跨档：0 → 30 → 60 → 80 → 100，应依次触发 tier 1..4
 	am.set("_mix_ratio", 0.0)
 	am.set("_target_ratio", 0.0)

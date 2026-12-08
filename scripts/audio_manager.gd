@@ -111,12 +111,13 @@ const ZONE_SHIFT_DB := -6.0
 ## 钥匙生成（规格 4.4）：粉笔断裂。
 const CHALK_SNAP_PATH := "res://assets/sfx/dungeon/chalk_snap.ogg"
 const CHALK_SNAP_DB := -5.0
-## 拾取（规格 4.4）：钥匙 / 电池 / 净水 / 镜片。
+## 拾取（规格 4.4）：钥匙 / 电池 / 净水 / 镜片 / 碎片。
 const PICKUP_PATHS := {
 	"key": "res://assets/sfx/pickup/key.ogg",
 	"battery": "res://assets/sfx/pickup/battery.ogg",
 	"water": "res://assets/sfx/pickup/water.ogg",
 	"mirror": "res://assets/sfx/pickup/mirror.ogg",
+	"shard": "res://assets/sfx/pickup/shard.ogg",
 }
 ## 安全屋进入（门锁）/ 宝库开锁（规格 4.4）。安全屋的持续循环由 dungeon_safe BGM 承担。
 const SAFE_DOOR_PATH := "res://assets/sfx/dungeon/safe_door.ogg"
@@ -126,6 +127,32 @@ const VAULT_DB := -5.0
 const NOTEBOOK_OPEN_PATH := "res://assets/sfx/ui/notebook_open.ogg"
 const NOTEBOOK_CLOSE_PATH := "res://assets/sfx/ui/notebook_close.ogg"
 const NOTEBOOK_DB := -4.0
+
+## 伪人（规格 4.1）：凝视开始的高频耳鸣 / 被发现的吸气 + 金属。
+const GAZE_START_PATH := "res://assets/sfx/dungeon/gaze_start.ogg"
+const GAZE_START_DB := -13.0
+const ALERT_GASP_PATH := "res://assets/sfx/dungeon/alert_gasp.ogg"
+const ALERT_GASP_DB := -5.0
+## 三角头（规格 4.2）：锁定的低频脉冲 / 挥击。
+const LOCK_ON_PATH := "res://assets/sfx/pyramid/lock_on.ogg"
+const LOCK_ON_DB := -4.0
+const SLASH_PATH := "res://assets/sfx/pyramid/slash.ogg"
+const SLASH_DB := -3.0
+## 受伤闷响（规格 4.3）。
+const HIT_DULL_PATH := "res://assets/sfx/dungeon/hit_dull.ogg"
+const HIT_DULL_DB := -4.0
+## 空虚见底（规格 4.3）：心跳层，音高随空虚下降而上升。
+const HEARTBEAT_FAST_PATH := "res://assets/sfx/dungeon/heartbeat_fast.ogg"
+const HEARTBEAT_TRIGGER := 20.0
+const HEARTBEAT_DB_QUIET := -18.0
+const HEARTBEAT_DB_LOUD := -8.0
+const HEARTBEAT_PITCH_MIN := 1.0
+const HEARTBEAT_PITCH_MAX := 1.3
+## 答题（规格 4.3）：最后 5 秒滴答 / 超时尾音（仅第二层）。
+const QUIZ_TICK_PATH := "res://assets/sfx/ui/quiz_tick.ogg"
+const QUIZ_TICK_DB := -10.0
+const QUIZ_TIMEOUT_PATH := "res://assets/sfx/ui/quiz_timeout.ogg"
+const QUIZ_TIMEOUT_DB := -4.0
 
 ## 幻听（规格第 7 节）
 const HALLUC_CONTAM_MIN := 50.0
@@ -170,6 +197,7 @@ var _reverb_bus := -1
 var _reverb_effect: AudioEffectReverb
 var _tinnitus: AudioStreamPlayer
 var _whisper: AudioStreamPlayer
+var _heartbeat: AudioStreamPlayer
 var _accent_ready := false
 var _mix_ratio := 0.0
 var _target_ratio := 0.0
@@ -300,6 +328,11 @@ func _build_accent_players() -> void:
 	_whisper.process_mode = Node.PROCESS_MODE_ALWAYS
 	_whisper.volume_db = SILENCE_DB
 	add_child(_whisper)
+	_heartbeat = AudioStreamPlayer.new()
+	_heartbeat.bus = BUS_SFX
+	_heartbeat.process_mode = Node.PROCESS_MODE_ALWAYS
+	_heartbeat.volume_db = SILENCE_DB
+	add_child(_heartbeat)
 	_accent_ready = true
 
 
@@ -655,6 +688,23 @@ func _apply_contamination_mix() -> void:
 	_update_accent(_tinnitus, TINNITUS_PATH, lerpf(SILENCE_DB, TINNITUS_DB_LOUD, _mix_ratio), _mix_ratio > 0.01)
 	var whisper_ratio := clampf((_mix_ratio - 0.75) / 0.25, 0.0, 1.0)
 	_update_accent(_whisper, WHISPER_PATH, lerpf(SILENCE_DB, WHISPER_DB_LOUD, whisper_ratio), whisper_ratio > 0.01)
+	_update_heartbeat()
+
+
+## 空虚见底（规格 4.3）：<20 且第二层、非安全屋时垫一层加速心跳；
+## 越接近 0 越响越快（pitch_scale 只是播放速率，不改素材）。
+func _update_heartbeat() -> void:
+	if _heartbeat == null:
+		return
+	var empty: float = GameState.emptiness
+	var on: bool = GameState.world == 2 and empty < HEARTBEAT_TRIGGER and not GameState.in_safe_room
+	var t := clampf((HEARTBEAT_TRIGGER - empty) / HEARTBEAT_TRIGGER, 0.0, 1.0)
+	var db := lerpf(HEARTBEAT_DB_QUIET, HEARTBEAT_DB_LOUD, t)
+	_update_accent(_heartbeat, HEARTBEAT_FAST_PATH, db, on)
+	if on:
+		_heartbeat.pitch_scale = lerpf(HEARTBEAT_PITCH_MIN, HEARTBEAT_PITCH_MAX, t)
+	else:
+		_heartbeat.pitch_scale = 1.0
 
 
 func _update_accent(p: AudioStreamPlayer, path: String, db: float, active: bool) -> void:
@@ -1059,6 +1109,62 @@ func play_notebook(open: bool) -> bool:
 	if not _exists(path):
 		return false
 	return play_sfx(path, NOTEBOOK_DB)
+
+
+## 伪人凝视开始（规格 4.1）。
+func play_gaze_start() -> bool:
+	if not _exists(GAZE_START_PATH):
+		return false
+	return play_sfx(GAZE_START_PATH, GAZE_START_DB)
+
+
+## 伪人发现玩家（规格 4.1）。
+func play_alert_gasp() -> bool:
+	if not _exists(ALERT_GASP_PATH):
+		return false
+	return play_sfx(ALERT_GASP_PATH, ALERT_GASP_DB)
+
+
+## 三角头锁定（规格 4.2）。
+func play_lock_on() -> bool:
+	if not _exists(LOCK_ON_PATH):
+		return false
+	return play_sfx(LOCK_ON_PATH, LOCK_ON_DB)
+
+
+## 三角头挥击（规格 4.2）：2D 定位，缺位置时退化为普通 SFX。
+func play_slash(world_pos = null) -> bool:
+	if not _exists(SLASH_PATH):
+		return false
+	if world_pos is Vector2:
+		return play_sfx_2d(SLASH_PATH, world_pos, 700.0, SLASH_DB)
+	return play_sfx(SLASH_PATH, SLASH_DB)
+
+
+## 被怪物击中（规格 4.3）。
+func play_hit_dull() -> bool:
+	if not _exists(HIT_DULL_PATH):
+		return false
+	return play_sfx(HIT_DULL_PATH, HIT_DULL_DB)
+
+
+## 答题最后 5 秒（规格 4.3，仅第二层由调用方决定何时播）。
+func play_quiz_tick() -> bool:
+	if not _exists(QUIZ_TICK_PATH):
+		return false
+	return play_sfx(QUIZ_TICK_PATH, QUIZ_TICK_DB)
+
+
+## 答题超时尾音（规格 4.3）。
+func play_quiz_timeout() -> bool:
+	if not _exists(QUIZ_TIMEOUT_PATH):
+		return false
+	return play_sfx(QUIZ_TIMEOUT_PATH, QUIZ_TIMEOUT_DB)
+
+
+## 当前心跳层是否在响（探针用）。
+func heartbeat_active() -> bool:
+	return _heartbeat != null and _heartbeat.playing
 
 
 

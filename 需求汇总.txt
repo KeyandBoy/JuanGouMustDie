@@ -647,7 +647,8 @@
 - BGM 补齐最后两首：`dungeon_clear`（10s 空洞 drone，不落到主和弦）、`dungeon_gameover`（10s 深渊 drone + 7.2s 远处关门）；曲库 **在用 18 / 备用 4 / 待补 5**，第二层八条曲目全齐
 - SFX 五个：`dungeon/safe_door`（门锁）、`dungeon/vault`（铁门 + 锁叠轨）、`pickup/{battery,water,mirror}`；安全屋持续循环由 `dungeon_safe` BGM 承担（不再单独做 safe_loop）
 - 代码：`PICKUP_PATHS` 补三件；`play_safe_door / play_vault`；`main.gd` 第二层进安全屋播一次门锁
-- 仍未做：幻听开门（直接复用 `door_far`）、混响微调、空虚见底心跳加速 / 答题倒计时（等对应机制）
+- P2 余项（同日补齐）：`gaze_start / alert_gasp / lock_on / slash / hit_dull / shard / quiz_tick / quiz_timeout / heartbeat_fast` 九个素材 + `play_gaze_start / play_alert_gasp / play_lock_on / play_slash(pos) / play_hit_dull / play_quiz_tick / play_quiz_timeout`；心跳层按「第二层 + 空虚 <20 + 非安全屋」自动淡入，音高随空虚上升
+- 仍未做：混响微调；以及各 `play_*` 在敌人 / 答题 / 拾取机制里的实际调用（等机制落地）
 
 【第三层世界设计定稿（2026-11-08）】
 - 详细方案见 `设计_第三层世界_11-15F.md`；本轮只出文档，不动代码
