@@ -20,6 +20,15 @@
 | music/dungeon_quiz.ogg | 80 BPM Industrial Ambient (24s) | looplicator | https://freesound.org/people/looplicator/sounds/831354/ |
 | music/dungeon_safe.ogg | SLOW HEARTBEAT (14.6s) + 上述底曲 -16dB | daandraait / looplicator | https://freesound.org/people/daandraait/sounds/249716/ |
 | music/pyramid.ogg | 34 BPM Industrial Horror (56.5s) | looplicator | https://freesound.org/people/looplicator/sounds/845798/ |
+| sfx/dungeon/contam_tier_1.ogg | Tape Rewind #1 (2.2s) | Hajisounds | https://freesound.org/people/Hajisounds/sounds/679970/ |
+| sfx/dungeon/contam_tier_2.ogg | Cassette Tape Rewind (13.4s) | albertomarun | https://freesound.org/people/albertomarun/sounds/423874/ |
+| sfx/dungeon/contam_tier_3.ogg | creepy reverse loop.mp3 (32.2s) | blainksaint | https://freesound.org/people/blainksaint/sounds/250187/ |
+| sfx/dungeon/contam_tier_4.ogg | Backwards maddness (12.6s) | itinerantmonk108 | https://freesound.org/people/itinerantmonk108/sounds/725684/ |
+| sfx/dungeon/zone_shift.ogg | Distant Door Open & Close.wav (21.3s) | B.Harkins | https://freesound.org/people/B.Harkins/sounds/683700/ |
+| sfx/dungeon/chalk_snap.ogg | pencil snap break wood crack (5.0s) | kyles | https://freesound.org/people/kyles/sounds/637746/ |
+| sfx/pickup/key.ogg | Keys Grabbed (53.3s) | Flip_Book | https://freesound.org/people/Flip_Book/sounds/850376/ |
+| sfx/ui/notebook_open.ogg | paperrustle.wav / Notebook Page Flipping (4.8s) | Mihacappy | https://freesound.org/people/Mihacappy/sounds/814247/ |
+| sfx/ui/notebook_close.ogg | book_snap_shut.wav (1.2s) | j1987 | https://freesound.org/people/j1987/sounds/573198/ |
 
 处理说明（都属于 CC0 允许的修改）：
 - 用的是 Freesound 的 lq 预览文件（24 kHz），转成 44.1 kHz / OGG Vorbis。

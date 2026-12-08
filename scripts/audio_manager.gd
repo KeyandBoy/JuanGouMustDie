@@ -97,6 +97,28 @@ const HALLUC_STEP_PATHS: Array[String] = [
 const HALLUC_DOOR_PATH := "res://assets/sfx/dungeon/door_far.ogg"
 const WHISPER_HIT_PATH := "res://assets/sfx/dungeon/whisper_hit.ogg"
 
+## 污染跨档（规格 4.3）：25 / 50 / 75 / 100 各一声（磁带洗带 → 倒放人声）。
+const CONTAM_TIER_PATHS: Array[String] = [
+	"res://assets/sfx/dungeon/contam_tier_1.ogg",
+	"res://assets/sfx/dungeon/contam_tier_2.ogg",
+	"res://assets/sfx/dungeon/contam_tier_3.ogg",
+	"res://assets/sfx/dungeon/contam_tier_4.ogg",
+]
+const CONTAM_TIER_DB := -4.0
+## 区域切换（规格 4.3）：远处门响 + 混响切换由 main.gd 的 _update_audio_space 一并处理。
+const ZONE_SHIFT_PATH := "res://assets/sfx/dungeon/zone_shift.ogg"
+const ZONE_SHIFT_DB := -6.0
+## 钥匙生成（规格 4.4）：粉笔断裂。
+const CHALK_SNAP_PATH := "res://assets/sfx/dungeon/chalk_snap.ogg"
+const CHALK_SNAP_DB := -5.0
+## 拾取（规格 4.4）：目前只有钥匙，其它道具等素材补齐再加。
+const PICKUP_PATHS := {
+	"key": "res://assets/sfx/pickup/key.ogg",
+}
+const NOTEBOOK_OPEN_PATH := "res://assets/sfx/ui/notebook_open.ogg"
+const NOTEBOOK_CLOSE_PATH := "res://assets/sfx/ui/notebook_close.ogg"
+const NOTEBOOK_DB := -4.0
+
 ## 幻听（规格第 7 节）
 const HALLUC_CONTAM_MIN := 50.0
 const HALLUC_INTERVAL_MIN := 8.0
@@ -148,6 +170,8 @@ var _duck_tween: Tween
 var _zone_preset := "room"
 var _halluc_timer := 9.0
 var _halluc_active: Array[float] = []
+## 上一次触发的污染档（0~4），只在上涨时给一声，避免边缘抖动刷屏。
+var _contam_tier := 0
 
 ## UI 音效（D7）
 var ui_sounds_enabled := true
@@ -579,8 +603,37 @@ func _on_contamination_changed(value: float) -> void:
 func _tick_contamination(delta: float) -> void:
 	if GameState.world != 2:
 		_target_ratio = 0.0
+		_contam_tier = 0
 	_mix_ratio = lerpf(_mix_ratio, _target_ratio, clampf(delta * CONTAM_MIX_SPEED, 0.0, 1.0))
 	_apply_contamination_mix()
+	_tick_contam_tier()
+
+
+## 规格 4.3：跨过 25 / 50 / 75 / 100 时各给一声；只在新档比旧档高时触发。
+## 跳档（比如一口气从 0 到 100）只播最高那一声，不叠 4 声。
+## 档位读 GameState.contamination 本身（平滑后的 _mix_ratio 永远到不了 1.0）。
+func _tick_contam_tier() -> void:
+	if GameState.world != 2:
+		_contam_tier = 0
+		return
+	var v := clampf(GameState.contamination, 0.0, 100.0)
+	var tier := 0
+	if v >= 100.0:
+		tier = 4
+	elif v >= 75.0:
+		tier = 3
+	elif v >= 50.0:
+		tier = 2
+	elif v >= 25.0:
+		tier = 1
+	if tier <= _contam_tier:
+		# 污染回落时重新武装，但不发声
+		_contam_tier = tier
+		return
+	_contam_tier = tier
+	var path := CONTAM_TIER_PATHS[tier - 1]
+	if _exists(path):
+		play_sfx(path, CONTAM_TIER_DB)
 
 
 func _apply_contamination_mix() -> void:
@@ -954,6 +1007,36 @@ const BLADE_DRAG_PATH := "res://assets/sfx/pyramid/blade_drag_loop.ogg"
 
 func play_blade_drag(world_pos: Vector2, volume_db := -6.0) -> bool:
 	return play_sfx_2d(BLADE_DRAG_PATH, world_pos, 700.0, volume_db)
+
+
+## 区域切换（规格 4.3）：main.gd 在 zone_index_at() 变化时调一次。
+func play_zone_shift() -> bool:
+	if not _exists(ZONE_SHIFT_PATH):
+		return false
+	return play_sfx(ZONE_SHIFT_PATH, ZONE_SHIFT_DB)
+
+
+## 拾取（规格 4.4）。kind 目前只有 "key"；没登记的 kind 返回 false。
+func play_pickup(kind: String) -> bool:
+	var path := String(PICKUP_PATHS.get(kind, ""))
+	if path.is_empty() or not _exists(path):
+		return false
+	return play_sfx(path, -3.0)
+
+
+## 钥匙生成 50% 的粉笔断裂（规格 4.4）。
+func play_chalk_snap() -> bool:
+	if not _exists(CHALK_SNAP_PATH):
+		return false
+	return play_sfx(CHALK_SNAP_PATH, CHALK_SNAP_DB)
+
+
+## 旧笔记本开 / 合（规格 4.4）；打开循环留给做电量衰减时再加。
+func play_notebook(open: bool) -> bool:
+	var path := NOTEBOOK_OPEN_PATH if open else NOTEBOOK_CLOSE_PATH
+	if not _exists(path):
+		return false
+	return play_sfx(path, NOTEBOOK_DB)
 
 
 

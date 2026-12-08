@@ -216,7 +216,7 @@ func _ready() -> void:
 	_check(am.current_zone_preset() == "safe", "reverb: 当前预设可读")
 	am.set_reverb_preset("room", true)
 
-	# ---------- 11. P0 素材就位 ----------
+	# ---------- 11. P0/P1 素材就位 ----------
 	var assets := [
 		"res://assets/music/dungeon_calm.ogg",
 		"res://assets/music/dungeon_chase.ogg",
@@ -228,6 +228,15 @@ func _ready() -> void:
 		"res://assets/sfx/dungeon/whisper_loop.ogg",
 		"res://assets/sfx/dungeon/whisper_hit.ogg",
 		"res://assets/sfx/dungeon/door_far.ogg",
+		"res://assets/sfx/dungeon/contam_tier_1.ogg",
+		"res://assets/sfx/dungeon/contam_tier_2.ogg",
+		"res://assets/sfx/dungeon/contam_tier_3.ogg",
+		"res://assets/sfx/dungeon/contam_tier_4.ogg",
+		"res://assets/sfx/dungeon/zone_shift.ogg",
+		"res://assets/sfx/dungeon/chalk_snap.ogg",
+		"res://assets/sfx/pickup/key.ogg",
+		"res://assets/sfx/ui/notebook_open.ogg",
+		"res://assets/sfx/ui/notebook_close.ogg",
 		"res://assets/sfx/pyramid/blade_drag_loop.ogg",
 	]
 	for p in assets:
@@ -235,6 +244,31 @@ func _ready() -> void:
 		_check(am._exists(p), "asset: %s 可被 AudioManager 看见" % p)
 	_check(am.BLADE_DRAG_PATH == "res://assets/sfx/pyramid/blade_drag_loop.ogg", "asset: 拖刀路径常量")
 	_check(am.play_blade_drag(Vector2.ZERO, -30.0), "asset: 拖刀循环能播")
+
+	# ---------- 11b. P1 事件音（污染跨档 / 区域切换 / 拾取 / 笔记本 / 粉笔）----------
+	GameState.world = 2
+	GameState.level = 6
+	_check(am.play_zone_shift(), "event: 区域切换能播")
+	_check(am.play_chalk_snap(), "event: 粉笔断裂能播")
+	_check(am.play_pickup("key"), "event: 钥匙拾取能播")
+	_check(not am.play_pickup("nope"), "event: 未登记的拾取返回 false")
+	_check(am.play_notebook(true), "event: 笔记本开能播")
+	_check(am.play_notebook(false), "event: 笔记本合能播")
+	# 污染跨档：0 → 30 → 60 → 80 → 100，应依次触发 tier 1..4
+	am.set("_mix_ratio", 0.0)
+	am.set("_target_ratio", 0.0)
+	am.set("_contam_tier", 0)
+	GameState.contamination = 0.0
+	for step in [30.0, 60.0, 80.0, 100.0]:
+		GameState.contamination = step
+		am._on_contamination_changed(step)
+		var tier_before := int(am.get("_contam_tier"))
+		for i in 40:
+			am._tick_contamination(0.1)
+		var tier_after := int(am.get("_contam_tier"))
+		_check(tier_after > tier_before, "contam: %.0f%% 触发新档 (%d → %d)" % [step, tier_before, tier_after])
+		await get_tree().process_frame
+	_check(int(am.get("_contam_tier")) == 4, "contam: 100% 时档位到顶")
 
 	# ---------- 12. 被抓 4 连 ----------
 	var kinds := ["face_slam", "dragged", "vhs_tear", "freeze"]

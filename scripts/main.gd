@@ -1767,7 +1767,9 @@ func _on_room_entered(index: int) -> void:
 
 ## 音频空间（规格第 6 节）：安全屋 = 干、走廊 = 长混响、房间 = 短混响。
 ## 只在「换了空间」时调一次，AudioManager 内部再做 0.4s 参数插值。
+## 区域切换（规格 4.3）：zone_index_at() 变化时给一声远处门响（第一层没有区，不触发）。
 var _audio_space := ""
+var _audio_zone := -2
 
 func _update_audio_space(in_safe: bool) -> void:
 	if player == null or map == null or not is_instance_valid(player):
@@ -1777,10 +1779,16 @@ func _update_audio_space(in_safe: bool) -> void:
 		space = "safe"
 	elif map.room_index_at(player.position) < 0:
 		space = "corridor"
-	if space == _audio_space:
+	if space != _audio_space:
+		_audio_space = space
+		AudioManager.set_reverb_preset(space)
+	var zone: int = map.zone_index_at(player.position)
+	if zone == _audio_zone:
 		return
-	_audio_space = space
-	AudioManager.set_reverb_preset(space)
+	var prev := _audio_zone
+	_audio_zone = zone
+	if prev >= 0 and zone >= 0 and GameState.world >= 2:
+		AudioManager.play_zone_shift()
 
 ## 安全屋：第二层每层 2 间，停留时持续回理智 / 降污染（_process 里按秒结算）；
 ## 不能答题，怪物后续由 P7 的 AI 规则排除进入。
