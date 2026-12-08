@@ -3171,13 +3171,13 @@ func _show_shop() -> void:
 	UiTheme.apply(center)
 	layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 520)
+	panel.custom_minimum_size = Vector2(560, 600)
 	center.add_child(panel)
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
 	var title := Label.new()
-	title.text = "升级商店"
+	title.text = "星星商店"
 	title.add_theme_font_size_override("font_size", 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(title)
@@ -3222,6 +3222,42 @@ func _show_shop() -> void:
 		refresh.call()
 		row.add_child(buy)
 		vbox.add_child(row)
+	vbox.add_child(HSeparator.new())
+	var equipment_title := Label.new()
+	equipment_title.text = "常驻装备 · 限购一次"
+	equipment_title.add_theme_font_size_override("font_size", 18)
+	equipment_title.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	vbox.add_child(equipment_title)
+	var equipment_row := HBoxContainer.new()
+	var equipment_info := Label.new()
+	equipment_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	equipment_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_info.custom_minimum_size = Vector2(360, 0)
+	equipment_info.text = "%s（永久）\n%s" % [
+		GameState.EQUIPMENT_DEFS["dash_overdrive"]["name"],
+		GameState.EQUIPMENT_DEFS["dash_overdrive"]["desc"]]
+	equipment_row.add_child(equipment_info)
+	var equipment_buy := Button.new()
+	equipment_buy.custom_minimum_size = Vector2(120, 44)
+	var refresh_equipment := func() -> void:
+		var owns := GameState.owns_equipment("dash_overdrive")
+		var worn := GameState.has_equipment("dash_overdrive")
+		equipment_buy.text = "已佩戴" if worn else ("佩戴" if owns else "购买并佩戴 %d★" % int(GameState.EQUIPMENT_DEFS["dash_overdrive"]["cost"]))
+		equipment_buy.disabled = worn
+	equipment_buy.pressed.connect(func():
+		if GameState.owns_equipment("dash_overdrive"):
+			GameState.equip_equipment("dash_overdrive")
+			hud.toast("已佩戴：疾行徽章")
+		elif GameState.purchase_equipment("dash_overdrive"):
+			hud.toast("已购买并佩戴：疾行徽章")
+			SaveManager.save_run()
+		else:
+			hud.toast("星星不足，无法兑换疾行徽章")
+		refresh_equipment.call()
+		star_label.text = "★ %d" % GameState.stars)
+	refresh_equipment.call()
+	equipment_row.add_child(equipment_buy)
+	vbox.add_child(equipment_row)
 	var close := Button.new()
 	close.text = "返回"
 	close.custom_minimum_size = Vector2(0, 44)

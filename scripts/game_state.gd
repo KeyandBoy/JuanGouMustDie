@@ -98,11 +98,12 @@ const ITEM_DEFS := {
 	"intel": {"name": "巡查情报", "desc": "12 秒内显示巡查者位置与路线", "color": Color(0.86, 0.36, 0.62)},
 	"ears": {"name": "耳塞", "desc": "本关学习/答题的翻书声更小", "color": Color(0.80, 0.82, 0.90)},
 }
-## 常驻装备原型与消耗品分表：不会进入背包、商店或关卡掉落。
+## 常驻装备与消耗品分表：装备只从星星商店购买，不进消耗品背包或关卡掉落。
 const EQUIPMENT_DEFS := {
 	"dash_overdrive": {
 		"name": "疾行徽章",
 		"desc": "冲刺先短暂无敌突进，随后加速 2.5 秒；冲刺能量恢复减半",
+		"cost": 8,
 		"burst_duration": 0.12,
 		"boost_duration": 2.5,
 		"boost_multiplier": 1.35,
@@ -177,7 +178,8 @@ var level_stars: Dictionary = {}
 ## C2：每层最佳成绩 level -> {"score": 冲星分, "time": 通关秒数, "acc": 正确率}
 var level_best: Dictionary = {}
 var upgrades: Dictionary = {}
-## 唯一被动装备槽；空字符串代表未佩戴。装备只走存档/API，暂不提供获取或界面入口。
+var owned_equipment: Array[String] = []
+## 唯一被动装备槽；空字符串代表未佩戴。装备购买后可跨关保留。
 var equipped_equipment := ""
 var max_cleared_level := 1
 
@@ -353,6 +355,7 @@ func reset_profile() -> void:
 	level_best.clear()
 	max_cleared_level = 1
 	upgrades.clear()
+	owned_equipment.clear()
 	equipped_equipment = ""
 	story_flags.clear()
 	play_time = 0.0
@@ -509,14 +512,30 @@ func dash_max_value() -> float:
 	return DASH_MAX * float(dash_segments())
 
 func equip_equipment(item_id: String) -> bool:
-	if not item_id.is_empty() and not EQUIPMENT_DEFS.has(item_id):
+	if not item_id.is_empty() and (not EQUIPMENT_DEFS.has(item_id) or not owned_equipment.has(item_id)):
 		return false
 	equipped_equipment = item_id
 	state_changed.emit(&"equipment")
 	return true
 
+func purchase_equipment(item_id: String) -> bool:
+	if not EQUIPMENT_DEFS.has(item_id) or owned_equipment.has(item_id):
+		return false
+	var cost := int(EQUIPMENT_DEFS[item_id].get("cost", 0))
+	if stars < cost:
+		return false
+	stars -= cost
+	owned_equipment.append(item_id)
+	equipped_equipment = item_id
+	stars_changed.emit()
+	state_changed.emit(&"equipment")
+	return true
+
+func owns_equipment(item_id: String) -> bool:
+	return owned_equipment.has(item_id) and EQUIPMENT_DEFS.has(item_id)
+
 func has_equipment(item_id: String) -> bool:
-	return equipped_equipment == item_id and EQUIPMENT_DEFS.has(item_id)
+	return equipped_equipment == item_id and owns_equipment(item_id)
 
 func star_base_time(p_level: int) -> float:
 	return STAR_BASE + STAR_PER_GOAL * float(LEVEL_GOALS.get(p_level, 5.0))

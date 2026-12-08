@@ -656,7 +656,15 @@ func _ready() -> void:
 
 	_check(not GameState.ITEM_DEFS.has("dash_overdrive"), "equipment: prototype is not a consumable or loot item", failures)
 	_check(not GameState.equip_equipment("missing_equipment"), "equipment: unknown IDs cannot be equipped", failures)
-	_check(GameState.equip_equipment("dash_overdrive"), "equipment: equip hidden dash prototype", failures)
+	GameState.owned_equipment.clear()
+	GameState.equipped_equipment = ""
+	GameState.stars = int(GameState.EQUIPMENT_DEFS["dash_overdrive"]["cost"]) - 1
+	_check(not GameState.purchase_equipment("dash_overdrive"), "equipment: cannot buy without enough stars", failures)
+	GameState.stars += 1
+	_check(GameState.purchase_equipment("dash_overdrive"), "equipment: star purchase unlocks and equips prototype", failures)
+	_check(GameState.owns_equipment("dash_overdrive") and GameState.has_equipment("dash_overdrive") and GameState.stars == 0,
+		"equipment: one-time purchase deducts stars and auto-equips", failures)
+	_check(not GameState.purchase_equipment("dash_overdrive"), "equipment: cannot purchase twice", failures)
 	GameState.dash_energy = 0.0
 	inst.player._update_dash(1.0)
 	_check(is_equal_approx(GameState.dash_energy, inst.player.DASH_CHARGE_RATE * 0.5),
@@ -721,11 +729,15 @@ func _ready() -> void:
 	_check(legacy_ok and GameState.max_cleared_level == 3, "save: legacy stars derive unlock (%d)" % GameState.max_cleared_level, failures)
 	GameState.story_flags = {"met_librarian": true, "chapter": 2}
 	GameState.play_time = 123.5
+	if not GameState.owns_equipment("dash_overdrive"):
+		GameState.stars = maxi(GameState.stars, int(GameState.EQUIPMENT_DEFS["dash_overdrive"]["cost"]))
+		_check(GameState.purchase_equipment("dash_overdrive"), "equipment: purchase before save round-trip", failures)
 	_check(GameState.equip_equipment("dash_overdrive"), "equipment: hidden prototype can be equipped by API", failures)
 	_check(SaveManager.save_run(), "save: write v2 fields", failures)
 	var raw_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_check(int(raw_save.get("version", 0)) == SaveManager.SAVE_VERSION, "save: version stamped (%d)" % int(raw_save.get("version", 0)), failures)
 	_check(String(raw_save.get("equipped_equipment", "")) == "dash_overdrive", "save: equipped prototype is stored", failures)
+	_check((raw_save.get("owned_equipment", []) as Array).has("dash_overdrive"), "save: equipment ownership is stored", failures)
 	GameState.story_flags.clear()
 	GameState.play_time = 0.0
 	GameState.equip_equipment("")
@@ -733,9 +745,11 @@ func _ready() -> void:
 	_check(bool(GameState.story_flags.get("met_librarian", false)) and int(GameState.story_flags.get("chapter", 0)) == 2, "save: story_flags round-trip", failures)
 	_check(is_equal_approx(GameState.play_time, 123.5), "save: play_time round-trip (%.1f)" % GameState.play_time, failures)
 	_check(GameState.has_equipment("dash_overdrive"), "save: equipped prototype round-trips", failures)
+	_check(GameState.owns_equipment("dash_overdrive"), "save: equipment ownership round-trips", failures)
 	var migrated: bool = SaveManager.load_json_string(JSON.stringify({"level": 2, "inventory": []}))
 	_check(migrated and GameState.story_flags.is_empty() and GameState.play_time == 0.0, "save: unversioned file migrates to v2 defaults", failures)
 	_check(GameState.equipped_equipment.is_empty(), "save: legacy save defaults to no equipment", failures)
+	_check(GameState.owned_equipment.is_empty(), "save: legacy save defaults to no owned equipment", failures)
 	GameState.inventory.clear()
 	GameState.add_item("coffee")
 	GameState.add_item("bread")
@@ -857,6 +871,11 @@ func _ready() -> void:
 		_check(shop_l.layer > menu_l.layer, "modal: shop above opener (%d > %d)" % [shop_l.layer, menu_l.layer], failures)
 		_check(shop_l.layer <= 43, "modal: shop stays below fade layer (%d <= 43)" % shop_l.layer, failures)
 		_check(shop_l.layer == 41, "modal: shop uses stack depth (%d)" % shop_l.layer, failures)
+		var shop_labels: Array[String] = []
+		for label in shop_l.find_children("*", "Label", true, false):
+			shop_labels.append((label as Label).text)
+		_check(shop_labels.any(func(t: String): return t.contains("疾行徽章")),
+			"shop: permanent sprint equipment is listed", failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop does not duplicate (%d)" % inst.modal_stack.size(), failures)

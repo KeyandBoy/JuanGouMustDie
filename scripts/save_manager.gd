@@ -195,6 +195,7 @@ func _collect() -> Dictionary:
 		"level_best": GameState.level_best,
 		"max_cleared_level": GameState.max_cleared_level,
 		"upgrades": GameState.upgrades,
+		"owned_equipment": GameState.owned_equipment,
 		"equipped_equipment": GameState.equipped_equipment,
 		"items": GameState.items,
 		"abilities": GameState.abilities,
@@ -287,8 +288,18 @@ func _apply(d: Dictionary) -> bool:
 			if GameState.UPGRADE_DEFS.has(key):
 				up_map[key] = int(raw_up[k])
 	GameState.upgrades = up_map
+	GameState.owned_equipment.clear()
+	var raw_equipment = d.get("owned_equipment", [])
+	if raw_equipment is Array:
+		for entry in raw_equipment:
+			var equipment_id := String(entry)
+			if GameState.EQUIPMENT_DEFS.has(equipment_id) and not GameState.owned_equipment.has(equipment_id):
+				GameState.owned_equipment.append(equipment_id)
 	var equipped := String(d.get("equipped_equipment", ""))
-	GameState.equipped_equipment = equipped if GameState.EQUIPMENT_DEFS.has(equipped) else ""
+	# 兼容短暂存在过的装备 API 原型档：只有 equipped 字段的合法装备也视为已拥有。
+	if GameState.EQUIPMENT_DEFS.has(equipped) and not GameState.owned_equipment.has(equipped):
+		GameState.owned_equipment.append(equipped)
+	GameState.equipped_equipment = equipped if GameState.owned_equipment.has(equipped) else ""
 	GameState._recompute_derived()
 	GameState.items = d.get("items", {})
 	GameState.abilities = d.get("abilities", {})
