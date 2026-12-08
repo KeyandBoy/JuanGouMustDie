@@ -1675,7 +1675,9 @@ func _on_answered(correct: bool) -> void:
 		var gain: float = maxf(0.1, GameState.answer_efficiency * GameState.hot_multiplier())
 		if hud != null:
 			hud.pop_number(anchor, "+%.1f" % gain, "gain")
-			hud.toast("回答正确！净答对 %.1f / %.0f" % [GameState.study, GameState.study_goal])
+			hud.pop_number(anchor + Vector2(0.0, -24.0), "理智 +%.0f" % GameState.SANITY_CORRECT_RESTORE, "gain")
+			hud.toast("回答正确！理智 +%.0f · 净答对 %.1f / %.0f" % [
+				GameState.SANITY_CORRECT_RESTORE, GameState.study, GameState.study_goal])
 	else:
 		Fx.flash(self, Color(0.96, 0.30, 0.24), 0.16, 0.30)
 		Fx.shake(self, 1)
@@ -1684,7 +1686,8 @@ func _on_answered(correct: bool) -> void:
 		var gained_hint := GameState.add_residual_page(1)
 		if hud != null:
 			hud.pop_number(anchor, "净答对 -1", "loss")
-			hud.toast("答错！净答对 -1、空虚值 -2，还制造了动静")
+			hud.pop_number(anchor + Vector2(0.0, -24.0), "理智 +%.0f" % GameState.SANITY_WRONG_RESTORE, "gain")
+			hud.toast("答错！净答对 -1 · 理智 +%.0f · 制造了动静" % GameState.SANITY_WRONG_RESTORE)
 			if gained_hint > 0:
 				hud.toast("攒满 5 张残页，换到 1 个提示符！答题时可排除一个错误项")
 			elif GameState.residual_pages > 0:
@@ -2840,6 +2843,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc: int = event.physical_keycode
+		if kc == KEY_I:
+			if not _modal_open() and quiz != null and not quiz.is_open:
+				_show_inventory()
+			get_viewport().set_input_as_handled()
+			return
 		if kc == KEY_M:
 			if not _modal_open() and quiz != null and not quiz.is_open:
 				_toggle_minimap()
@@ -3341,6 +3349,160 @@ func _ensure_active_profile() -> bool:
 		SaveManager.select_latest_slot()
 	return SaveManager.has_save()
 
+func _show_more_menu() -> void:
+	var layer := CanvasLayer.new()
+	layer.set_meta("more_menu", true)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_push_modal(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.82)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.apply(center)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(380, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "更多功能"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+	box.add_child(title)
+	box.add_child(HSeparator.new())
+	var close_layer := func() -> void: _pop_modal(layer)
+	var bag_btn := _menu_button("背包 / 装备", UiTheme.COL_GOLD, true, func():
+		close_layer.call()
+		_show_inventory())
+	box.add_child(bag_btn)
+	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func():
+		close_layer.call()
+		if _ensure_active_profile():
+			_show_shop()
+		else:
+			hud.toast("还没有档案——先新建一个")
+			_show_archives(true))
+	box.add_child(shop_btn)
+	var archive_btn := _menu_button("档案管理", UiTheme.COL_PURPLE, false, func():
+		close_layer.call()
+		_show_archives(false))
+	box.add_child(archive_btn)
+	var look_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func():
+		close_layer.call()
+		_show_archive_menu())
+	box.add_child(look_btn)
+	if DevMode.enabled and DevMode.import_bank:
+		box.add_child(_menu_button("导入题库（开发）", UiTheme.COL_ORANGE, false, func():
+			close_layer.call()
+			_import_bank()))
+	box.add_child(_menu_button("退出游戏", UiTheme.COL_RED, false, func(): get_tree().quit()))
+	box.add_child(_menu_button("返回", UiTheme.COL_CYAN, false, close_layer))
+
+func _show_inventory() -> void:
+	var layer := CanvasLayer.new()
+	layer.set_meta("inventory", true)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_push_modal(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.84)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.apply(center)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(660, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 9)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "随身背包"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+	box.add_child(title)
+	var capacity := Label.new()
+	capacity.text = "消耗品　%d / %d 格　·　R / T / Y 快捷使用" % [
+		GameState.inventory.size(), GameState.item_capacity()]
+	capacity.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	box.add_child(capacity)
+	box.add_child(HSeparator.new())
+	for i in GameState.item_capacity():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		var item_id := GameState.inventory_item_id(i)
+		var slot_index := i
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if item_id.is_empty():
+			info.text = "槽位 %d　·　空" % (i + 1)
+		else:
+			var def := GameState.get_item_def(item_id)
+			info.text = "槽位 %d　·　%s ×%d\n%s" % [
+				i + 1, String(def.get("name", item_id)),
+				GameState.inventory_item_count(i), String(def.get("desc", ""))]
+		row.add_child(info)
+		if not item_id.is_empty():
+			var use_btn := _menu_button("使用" if GameState.run_state == GameState.RunState.EXPLORING else "关卡内使用",
+				UiTheme.COL_GOLD, false, func():
+				_pop_modal(layer)
+				call_deferred("_use_item", slot_index))
+			use_btn.disabled = GameState.run_state != GameState.RunState.EXPLORING
+			use_btn.custom_minimum_size.x = 86
+			row.add_child(use_btn)
+			if i > 0 and not GameState.inventory_item_id(i - 1).is_empty():
+				var up_btn := _menu_button("前移", UiTheme.COL_CYAN, false, func():
+					GameState.move_inventory_slot(slot_index, slot_index - 1)
+					_pop_modal(layer)
+					_show_inventory())
+				up_btn.custom_minimum_size.x = 76
+				row.add_child(up_btn)
+	box.add_child(HSeparator.new())
+	var equipped_id := GameState.equipped_equipment
+	var equipment_text := "常驻装备　·　未佩戴"
+	if not equipped_id.is_empty() and GameState.EQUIPMENT_DEFS.has(equipped_id):
+		equipment_text = "常驻装备　·　%s（已佩戴）" % String(GameState.EQUIPMENT_DEFS[equipped_id]["name"])
+	var equipment_label := Label.new()
+	equipment_label.text = equipment_text
+	equipment_label.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	box.add_child(equipment_label)
+	var owned := false
+	for equipment_id in GameState.owned_equipment:
+		if not GameState.EQUIPMENT_DEFS.has(equipment_id):
+			continue
+		owned = true
+		var equipment_row := HBoxContainer.new()
+		box.add_child(equipment_row)
+		var equipment_info := Label.new()
+		equipment_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		equipment_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var equipment: Dictionary = GameState.EQUIPMENT_DEFS[equipment_id]
+		equipment_info.text = "%s　·　%s" % [String(equipment["name"]), String(equipment["desc"])]
+		equipment_row.add_child(equipment_info)
+		var is_equipped := GameState.equipped_equipment == equipment_id
+		var equip_btn := _menu_button("卸下" if is_equipped else "佩戴", UiTheme.COL_CYAN, false, func():
+			GameState.equip_equipment("" if is_equipped else equipment_id)
+			if SaveManager.has_save():
+				SaveManager.save_run()
+			_pop_modal(layer)
+			_show_inventory())
+		equipment_row.add_child(equip_btn)
+	if not owned:
+		var no_equipment := Label.new()
+		no_equipment.text = "暂无常驻装备　·　可在星星商店兑换"
+		no_equipment.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		box.add_child(no_equipment)
+	box.add_child(_menu_button("关闭", UiTheme.COL_CYAN, false, func(): _pop_modal(layer)))
+
 func _show_menu() -> void:
 	# 主菜单展示最近档案的星级/背景；只读数据，不改动磁盘。
 	if SaveManager.has_any_save():
@@ -3492,40 +3654,14 @@ func _show_menu() -> void:
 	buttons.add_child(map_btn)
 	menu_buttons.append(map_btn)
 
-	var shop_btn := _menu_button("星星商店（★ %d）" % GameState.stars, UiTheme.COL_PURPLE, false, func():
-		if not _ensure_active_profile():
-			hud.toast("还没有档案——先新建一个")
-			_show_archives(true)
-			return
-		_show_shop())
-	buttons.add_child(shop_btn)
-	menu_buttons.append(shop_btn)
-
-	var archive_btn := _menu_button("档案管理", UiTheme.COL_PURPLE, false, func(): _show_archives(false))
-	buttons.add_child(archive_btn)
-	menu_buttons.append(archive_btn)
-
-	var look_btn := _menu_button("图鉴 / 回看", UiTheme.COL_CYAN, false, func(): _show_archive_menu())
-	buttons.add_child(look_btn)
-	menu_buttons.append(look_btn)
-
-	var settings_btn := _menu_button("设置", UiTheme.COL_CYAN, false, func(): SettingsUi.open(self))
-	buttons.add_child(settings_btn)
-	menu_buttons.append(settings_btn)
-
-	var quit_btn := _menu_button("退出", UiTheme.COL_RED, false, func(): get_tree().quit())
-	buttons.add_child(quit_btn)
-	menu_buttons.append(quit_btn)
-
-	if DevMode.enabled and DevMode.import_bank:
-		var import_btn := _menu_button("导入题库（开发）", UiTheme.COL_ORANGE, false, func(): _import_bank())
-		buttons.add_child(import_btn)
-		menu_buttons.append(import_btn)
+	var more_btn := _menu_button("更多", UiTheme.COL_PURPLE, false, func(): _show_more_menu())
+	buttons.add_child(more_btn)
+	menu_buttons.append(more_btn)
 
 	for i in menu_buttons.size():
 		var button: Button = menu_buttons[i]
-		button.custom_minimum_size.y = 56 if i == 0 else 44
-		button.add_theme_font_size_override("font_size", 19 if i == 0 else 16)
+		button.custom_minimum_size.y = 58 if i == 0 else 48
+		button.add_theme_font_size_override("font_size", 20 if i == 0 else 17)
 	buttons.add_theme_constant_override("separation", 6)
 
 	vbox.add_child(HSeparator.new())

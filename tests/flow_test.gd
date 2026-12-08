@@ -312,8 +312,10 @@ func _ready() -> void:
 	GameState.emptiness = 1.5
 	GameState.run_state = GameState.RunState.EXPLORING
 	GameState.on_wrong_answer()
-	_check(GameState.run_state == GameState.RunState.GAMEOVER, "emptiness 0 -> GAMEOVER", failures)
+	_check(GameState.run_state == GameState.RunState.EXPLORING and is_equal_approx(GameState.emptiness, 5.5),
+		"wrong answer restores sanity and prevents emptiness gameover (%.1f)" % GameState.emptiness, failures)
 	_check(GameState.correct_streak == 0, "wrong answer resets streak", failures)
+	GameState.run_state = GameState.RunState.GAMEOVER
 
 	var ok_save := SaveManager.save_run()
 	_check(ok_save, "save_run works", failures)
@@ -860,6 +862,23 @@ func _ready() -> void:
 			"menu: themed identity and terminal panels exist", failures)
 		_check(menu_texts.has("校规第 0 条") or menu_texts.any(func(t: String): return t.begins_with("校规第 0 条")),
 			"menu: school-rule flavor copy exists", failures)
+		var direct_buttons: Array[String] = []
+		for button in menu_l.find_children("*", "Button", true, false):
+			if not (button as Button).text.is_empty():
+				direct_buttons.append((button as Button).text)
+		_check(direct_buttons.has("更多") and not direct_buttons.any(func(t: String): return t.begins_with("星星商店")),
+			"menu: secondary actions are grouped under More", failures)
+	inst._show_inventory()
+	await get_tree().process_frame
+	var bag_l: CanvasLayer = inst.modal_stack.back() if not inst.modal_stack.is_empty() else null
+	var bag_labels: Array[String] = []
+	if bag_l != null:
+		for label in bag_l.find_children("*", "Label", true, false):
+			bag_labels.append((label as Label).text)
+	_check(bag_labels.has("随身背包") and bag_labels.any(func(t: String): return t.contains("常驻装备")),
+		"inventory: modal shows item bag and permanent equipment", failures)
+	if bag_l != null:
+		inst._pop_modal(bag_l)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop stacks on menu (%d)" % inst.modal_stack.size(), failures)
@@ -984,7 +1003,10 @@ func _ready() -> void:
 	GameState.study = 0.0
 	GameState.emptiness = 40.0
 	GameState.on_correct_answer(1.0)
-	_check(is_equal_approx(GameState.emptiness, 45.0), "emptiness rises per correct answer (%.1f)" % GameState.emptiness, failures)
+	_check(is_equal_approx(GameState.emptiness, 52.0), "correct answer restores 12 sanity (%.1f)" % GameState.emptiness, failures)
+	GameState.emptiness = 40.0
+	GameState.on_wrong_answer()
+	_check(is_equal_approx(GameState.emptiness, 44.0), "wrong answer restores less sanity than correct answer (%.1f)" % GameState.emptiness, failures)
 
 	var intro_script = load("res://scripts/intro.gd")
 	if intro_script != null:

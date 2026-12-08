@@ -50,6 +50,8 @@ const NOTEBOOK_BATTERY_GAIN := 5.0
 const STUDY_GATE_RATIO := 0.5
 const ITEM_CAPACITY := 3
 const BASE_ITEM_CAPACITY := 1
+const SANITY_CORRECT_RESTORE := 12.0
+const SANITY_WRONG_RESTORE := 4.0
 
 ## G5：四档稀有度（掉落权重 60/25/12/3），只影响掉落权重与展示，不叠加数值。
 const RARITY_DEFS := {
@@ -445,7 +447,7 @@ func on_correct_answer(efficiency: float = -1.0) -> void:
 	correct_streak += 1
 	var gain := answer_efficiency if efficiency < 0.0 else efficiency
 	add_study(maxf(0.1, gain * hot_multiplier()))
-	restore_emptiness(5.0)
+	restore_emptiness(SANITY_CORRECT_RESTORE)
 	if correct_streak % 3 == 0:
 		restore_emptiness(10.0)
 	_sync_hot()
@@ -454,7 +456,7 @@ func on_wrong_answer() -> void:
 	correct_streak = 0
 	questions_answered += 1
 	study = maxf(0.0, study - 1.0)
-	damage_emptiness(2.0)
+	restore_emptiness(SANITY_WRONG_RESTORE)
 	_sync_hot()
 
 func hot_level() -> int:
