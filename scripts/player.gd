@@ -46,7 +46,7 @@ var passive_speed_mult := 1.0
 var noise_mult := 1.0
 var dash_charge_mult := 1.0
 
-const DASH_CHARGE_RATE := 100.0 / 7.5
+const DASH_CHARGE_RATE := 100.0 / 5.0
 
 func _ready() -> void:
 	add_to_group("player")

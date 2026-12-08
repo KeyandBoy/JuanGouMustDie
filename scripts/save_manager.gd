@@ -187,6 +187,7 @@ func _collect() -> Dictionary:
 		"world": GameState.world,
 		"study": GameState.study,
 		"emptiness": GameState.emptiness,
+		"dash_energy": GameState.dash_energy,
 		"contamination": GameState.contamination,
 		"notebook_fuel": GameState.notebook_fuel,
 		"warnings": GameState.warnings,
@@ -249,7 +250,7 @@ func _apply(d: Dictionary) -> bool:
 	GameState.subjects = typed
 	GameState.set_level(int(d.get("level", 1)))
 	GameState.study = float(d.get("study", 0.0))
-	GameState.emptiness = float(d.get("emptiness", 50.0))
+	GameState.emptiness = float(d.get("emptiness", 100.0))
 	GameState.contamination = float(d.get("contamination", 0.0))
 	GameState.notebook_fuel = float(d.get("notebook_fuel", GameState.NOTEBOOK_FUEL_MAX))
 	GameState.warnings = int(d.get("warnings", 0))
@@ -288,6 +289,7 @@ func _apply(d: Dictionary) -> bool:
 			if GameState.UPGRADE_DEFS.has(key):
 				up_map[key] = int(raw_up[k])
 	GameState.upgrades = up_map
+	GameState.dash_energy = float(d.get("dash_energy", GameState.dash_max_value()))
 	GameState.owned_equipment.clear()
 	var raw_equipment = d.get("owned_equipment", [])
 	if raw_equipment is Array:

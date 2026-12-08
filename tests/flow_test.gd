@@ -211,7 +211,9 @@ func _ready() -> void:
 
 	GameState.start_run("junior", ["math"])
 	_check(GameState.run_state == GameState.RunState.EXPLORING, "start_run -> EXPLORING", failures)
-	_check(is_equal_approx(GameState.emptiness, 50.0), "emptiness starts at 50", failures)
+	_check(is_equal_approx(GameState.emptiness, 100.0), "new run starts with full sanity", failures)
+	_check(is_equal_approx(GameState.dash_energy, GameState.dash_max_value()),
+		"new run starts with full dash energy", failures)
 	_check(GameState.study == 0.0, "study starts at 0", failures)
 
 	_check(is_equal_approx(GameState.study_goal, 5.0), "level 1 goal is 5 net-correct (%.1f)" % GameState.study_goal, failures)
@@ -408,6 +410,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check(inst.map != null and inst.map.rooms.size() > 0, "map generated (%d rooms)" % inst.map.rooms.size() if inst.map else "map null", failures)
 	_check(inst.player != null, "player spawned", failures)
+	_check(is_equal_approx(inst.player.DASH_CHARGE_RATE, 20.0),
+		"dash energy fully recharges in 5 seconds", failures)
 	_check(inst.hud != null, "hud spawned", failures)
 	_check(inst.quiz != null, "quiz spawned", failures)
 
@@ -741,6 +745,8 @@ func _ready() -> void:
 	_check(int(raw_save.get("version", 0)) == SaveManager.SAVE_VERSION, "save: version stamped (%d)" % int(raw_save.get("version", 0)), failures)
 	_check(String(raw_save.get("equipped_equipment", "")) == "dash_overdrive", "save: equipped prototype is stored", failures)
 	_check((raw_save.get("owned_equipment", []) as Array).has("dash_overdrive"), "save: equipment ownership is stored", failures)
+	_check(is_equal_approx(float(raw_save.get("dash_energy", -1.0)), GameState.dash_energy),
+		"save: dash energy is stored", failures)
 	GameState.story_flags.clear()
 	GameState.play_time = 0.0
 	GameState.equip_equipment("")
@@ -749,8 +755,13 @@ func _ready() -> void:
 	_check(is_equal_approx(GameState.play_time, 123.5), "save: play_time round-trip (%.1f)" % GameState.play_time, failures)
 	_check(GameState.has_equipment("dash_overdrive"), "save: equipped prototype round-trips", failures)
 	_check(GameState.owns_equipment("dash_overdrive"), "save: equipment ownership round-trips", failures)
+	_check(is_equal_approx(GameState.dash_energy, float(raw_save.get("dash_energy", -1.0))),
+		"save: dash energy round-trips", failures)
 	var migrated: bool = SaveManager.load_json_string(JSON.stringify({"level": 2, "inventory": []}))
 	_check(migrated and GameState.story_flags.is_empty() and GameState.play_time == 0.0, "save: unversioned file migrates to v2 defaults", failures)
+	_check(is_equal_approx(GameState.emptiness, 100.0)
+		and is_equal_approx(GameState.dash_energy, GameState.dash_max_value()),
+		"save: legacy profile defaults missing sanity and dash energy to full", failures)
 	_check(GameState.equipped_equipment.is_empty(), "save: legacy save defaults to no equipment", failures)
 	_check(GameState.owned_equipment.is_empty(), "save: legacy save defaults to no owned equipment", failures)
 	GameState.inventory.clear()

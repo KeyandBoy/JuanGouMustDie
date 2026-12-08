@@ -784,7 +784,6 @@ func _setup_level(p_spawn_random := false) -> void:
 	cutscene_active = false
 	study_hunt_timer = 0.0
 	mark_drift_timer = 0.0
-	GameState.dash_energy = 0.0
 	GameState.tyrant_active = false
 	GameState.cutscene_active = false
 	GameState.active_effects.clear()
@@ -2428,7 +2427,7 @@ func _retry_practice() -> void:
 		clear_layer = null
 	GameState.warnings = 0
 	GameState.study = 0.0
-	GameState.emptiness = 50.0
+	GameState.emptiness = 100.0
 	GameState.seed_value = randi()
 	GameState.run_state = GameState.RunState.EXPLORING
 	_start_level(lv, true)
@@ -2653,7 +2652,8 @@ func _show_end_panel(title: String, desc: String) -> void:
 		_pop_modal(layer)
 		GameState.warnings = 0
 		GameState.study = 0
-		GameState.emptiness = 50
+		GameState.emptiness = 100
+		GameState.dash_energy = GameState.dash_max_value()
 		GameState.seed_value = randi()
 		GameState.run_state = GameState.RunState.EXPLORING
 		_setup_level()

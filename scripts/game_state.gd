@@ -140,7 +140,7 @@ var study: float = 0.0:
 		study_changed.emit(study)
 var answer_efficiency: float = 1.0
 
-var emptiness: float = 50.0:
+var emptiness: float = 100.0:
 	set(v):
 		emptiness = clampf(v, 0.0, 100.0)
 		emptiness_changed.emit(emptiness)
@@ -164,7 +164,7 @@ var warnings: int = 0:
 		warnings_changed.emit(warnings)
 
 var correct_streak: int = 0
-var dash_energy: float = 0.0:
+var dash_energy: float = DASH_MAX:
 	set(v):
 		dash_energy = clampf(v, 0.0, dash_max_value())
 		dash_changed.emit(dash_energy)
@@ -312,11 +312,11 @@ func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"])
 			story_flags.erase(k)
 	set_level(1)
 	study = 0.0
-	emptiness = 50.0
+	emptiness = 100.0
 	contamination = 0.0
 	notebook_fuel = NOTEBOOK_FUEL_MAX
 	warnings = 0
-	dash_energy = 0.0
+	dash_energy = dash_max_value()
 	correct_streak = 0
 	questions_answered = 0
 	quiz_correct = 0
@@ -373,9 +373,10 @@ func reset_profile() -> void:
 	residual_pages = 0
 	hint_tokens = 0
 	warnings = 0
-	emptiness = 50.0
+	emptiness = 100.0
 	contamination = 0.0
 	notebook_fuel = NOTEBOOK_FUEL_MAX
+	dash_energy = dash_max_value()
 	study = 0.0
 	practice_mode = false
 	_reset_level_stats()
