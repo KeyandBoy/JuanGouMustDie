@@ -869,10 +869,15 @@ func _ready() -> void:
 		var menu_texts: Array[String] = []
 		for label in menu_l.find_children("*", "Label", true, false):
 			menu_texts.append((label as Label).text)
-		_check(menu_texts.has("夜间教学楼  /  校务公告") and menu_texts.has("夜间值班室　/　NIGHT SHIFT"),
-			"menu: themed identity and terminal panels exist", failures)
-		_check(menu_texts.has("校规第 0 条") or menu_texts.any(func(t: String): return t.begins_with("校规第 0 条")),
-			"menu: school-rule flavor copy exists", failures)
+		_check(menu_texts.has("卷狗\n必须死")
+			and menu_texts.any(func(t: String): return t.contains("校 规 第 0 条")),
+			"menu: centered title and school-rule overline exist", failures)
+		var classroom_background := false
+		for node in menu_l.find_children("*", "TextureRect", true, false):
+			var texture_rect := node as TextureRect
+			if texture_rect.texture != null and texture_rect.texture.resource_path.ends_with("intro_classroom.png"):
+				classroom_background = true
+		_check(classroom_background, "menu: full-screen classroom illustration is used", failures)
 		var direct_buttons: Array[String] = []
 		for button in menu_l.find_children("*", "Button", true, false):
 			if not (button as Button).text.is_empty():
@@ -881,7 +886,7 @@ func _ready() -> void:
 			and direct_buttons.any(func(t: String): return t.contains("章节地图"))
 			and direct_buttons.any(func(t: String): return t.contains("星星商店"))
 			and direct_buttons.has("背包 / 装备"),
-			"menu: destinations are direct cards with a compact utility rail", failures)
+			"menu: two primary actions and a compact utility rail are directly visible", failures)
 	inst._show_inventory()
 	await get_tree().process_frame
 	var bag_l: CanvasLayer = inst.modal_stack.back() if not inst.modal_stack.is_empty() else null

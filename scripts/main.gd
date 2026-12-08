@@ -3450,7 +3450,7 @@ func _show_inventory() -> void:
 	box.add_child(_menu_button("关闭", UiTheme.COL_CYAN, false, func(): _pop_modal(layer)))
 
 func _show_menu() -> void:
-	# 主菜单展示最近档案的星级/背景；只读数据，不改动磁盘。
+	# 主菜单展示最近档案；读取仅用于刷新界面，不改变存档。
 	if SaveManager.has_any_save():
 		if not SaveManager.has_save():
 			SaveManager.select_latest_slot()
@@ -3462,244 +3462,157 @@ func _show_menu() -> void:
 		_pop_modal(menu_layer)
 	menu_layer = CanvasLayer.new()
 	_push_modal(menu_layer)
-	_build_menu_background(menu_layer)
+	_build_menu_background(menu_layer, true)
 
-	# 右下角设置入口：圆形齿轮按钮（iOS 设置图标那种），不依赖美术素材
 	var gear := GearButton.new()
-	gear.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	gear.offset_left = -72.0
-	gear.offset_top = -72.0
+	gear.offset_top = 20.0
 	gear.offset_right = -20.0
-	gear.offset_bottom = -20.0
+	gear.offset_bottom = 72.0
 	gear.pressed.connect(func(): SettingsUi.open(self))
 	menu_layer.add_child(gear)
 
-	var layout := HBoxContainer.new()
-	layout.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layout.offset_left = 64
-	layout.offset_top = 44
-	layout.offset_right = -64
-	layout.offset_bottom = -44
-	layout.add_theme_constant_override("separation", 40)
-	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	menu_layer.add_child(layout)
+	var title_zone := VBoxContainer.new()
+	title_zone.anchor_left = 0.5
+	title_zone.anchor_right = 0.5
+	title_zone.anchor_top = 0.37
+	title_zone.anchor_bottom = 0.37
+	title_zone.offset_left = -430.0
+	title_zone.offset_right = 430.0
+	title_zone.offset_top = -125.0
+	title_zone.offset_bottom = 125.0
+	title_zone.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_zone.add_theme_constant_override("separation", 5)
+	title_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_layer.add_child(title_zone)
 
-	# 左侧是叙事标题区：像深夜教学楼的校务公告，而不是普通游戏标题框。
-	var identity := VBoxContainer.new()
-	identity.custom_minimum_size = Vector2(430, 0)
-	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	identity.alignment = BoxContainer.ALIGNMENT_CENTER
-	identity.add_theme_constant_override("separation", 12)
-	identity.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(identity)
-
-	var seal := Label.new()
-	seal.text = "夜间教学楼  /  校务公告"
-	seal.add_theme_font_size_override("font_size", 15)
-	seal.add_theme_color_override("font_color", UiTheme.COL_GREEN)
-	identity.add_child(seal)
+	var overline := Label.new()
+	overline.text = "夜 间 教 学 楼　·　校 规 第 0 条"
+	overline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overline.add_theme_font_size_override("font_size", 14)
+	overline.add_theme_color_override("font_color", Color(0.66, 0.76, 0.66))
+	title_zone.add_child(overline)
 
 	var title := Label.new()
 	title.text = "卷狗\n必须死"
-	title.add_theme_font_size_override("font_size", 62)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 76)
 	title.add_theme_color_override("font_color", Color(0.96, 0.93, 0.83))
-	title.add_theme_color_override("font_outline_color", Color(0.34, 0.10, 0.18, 1.0))
-	title.add_theme_constant_override("outline_size", 5)
-	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.72))
+	title.add_theme_color_override("font_outline_color", Color(0.035, 0.045, 0.035, 0.95))
+	title.add_theme_constant_override("outline_size", 7)
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
 	title.add_theme_constant_override("shadow_offset_x", 4)
-	title.add_theme_constant_override("shadow_offset_y", 5)
-	title.add_theme_constant_override("line_spacing", -8)
-	identity.add_child(title)
+	title.add_theme_constant_override("shadow_offset_y", 6)
+	title.add_theme_constant_override("line_spacing", -10)
+	title_zone.add_child(title)
 
 	var motto := Label.new()
-	motto.text = "躺平世界 · 学习违法"
-	motto.add_theme_font_size_override("font_size", 20)
-	motto.add_theme_color_override("font_color", UiTheme.COL_TEXT)
-	identity.add_child(motto)
+	motto.text = "躲开视线　·　找到座位　·　完成学习"
+	motto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	motto.add_theme_font_size_override("font_size", 17)
+	motto.add_theme_color_override("font_color", Color(0.82, 0.82, 0.74))
+	title_zone.add_child(motto)
 
-	var notice := PanelContainer.new()
-	notice.custom_minimum_size = Vector2(390, 104)
-	notice.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.48, 0.57, 0.47), Color(0.035, 0.055, 0.047, 0.76), 1))
-	identity.add_child(notice)
-	var notice_text := Label.new()
-	notice_text.text = "校规第 0 条\n禁止认真学习。若发现同学偷偷内卷，\n请立即上报教务处。"
-	notice_text.add_theme_font_size_override("font_size", 15)
-	notice_text.add_theme_color_override("font_color", Color(0.72, 0.76, 0.65))
-	notice_text.add_theme_constant_override("line_spacing", 3)
-	notice.add_child(notice_text)
-
-	var world_stamp := Label.new()
-	world_stamp.text = "档案信号 · " + GameState.world_title(GameState.level)
-	world_stamp.add_theme_font_size_override("font_size", 13)
-	world_stamp.add_theme_color_override("font_color", UiTheme.COL_GOLD)
-	identity.add_child(world_stamp)
-
-	var left_spacer := Control.new()
-	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	identity.add_child(left_spacer)
-
-	var left_footer := Label.new()
-	left_footer.text = "躲避视线　·　寻找座位　·　完成学习"
-	left_footer.add_theme_font_size_override("font_size", 12)
-	left_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	identity.add_child(left_footer)
-
-	# 右侧主操作台：继续/开始是唯一主 CTA；章节与商店为并列目的地，
-	# 背包、档案、图鉴放在低强调度的底栏，不再用等高按钮堆成长列表。
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 0)
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_style(Color(0.45, 0.58, 0.48), Color(0.025, 0.045, 0.039, 0.96), 2))
-	layout.add_child(panel)
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
-	panel.add_child(vbox)
-
-	var menu_heading := Label.new()
-	menu_heading.text = "夜间值班室　/　NIGHT SHIFT"
-	menu_heading.add_theme_font_size_override("font_size", 15)
-	menu_heading.add_theme_color_override("font_color", UiTheme.COL_GREEN)
-	vbox.add_child(menu_heading)
-	var menu_buttons: Array[Button] = []
 	var has_save := SaveManager.has_any_save()
-	var active_save := SaveManager.has_save()
-	vbox.add_child(HSeparator.new())
+	var action_dock := VBoxContainer.new()
+	action_dock.anchor_left = 0.5
+	action_dock.anchor_right = 0.5
+	action_dock.anchor_top = 1.0
+	action_dock.anchor_bottom = 1.0
+	action_dock.offset_left = -470.0
+	action_dock.offset_right = 470.0
+	action_dock.offset_top = -154.0
+	action_dock.offset_bottom = -14.0
+	action_dock.alignment = BoxContainer.ALIGNMENT_END
+	action_dock.add_theme_constant_override("separation", 8)
+	menu_layer.add_child(action_dock)
 
-	# 主档案卡：避免把“继续”和“新游戏”做成两个同权重大按钮。
-	var resume_card := PanelContainer.new()
-	resume_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	resume_card.add_theme_stylebox_override("panel",
-		UiTheme.panel_style(UiTheme.COL_GOLD, Color(0.10, 0.12, 0.095, 0.96), 2))
-	vbox.add_child(resume_card)
-	var resume_box := VBoxContainer.new()
-	resume_box.add_theme_constant_override("separation", 7)
-	resume_card.add_child(resume_box)
-	var resume_kicker := Label.new()
-	resume_kicker.text = "当前档案　/　LAST CHECKPOINT" if active_save else "新生登记　/　NEW FILE"
-	resume_kicker.add_theme_font_size_override("font_size", 12)
-	resume_kicker.add_theme_color_override("font_color", UiTheme.COL_GOLD)
-	resume_box.add_child(resume_kicker)
-	var resume_summary := Label.new()
-	if active_save:
-		resume_summary.text = "第 %d 层　·　%s　·　★ %d" % [
-			GameState.level, GameState.world_title(GameState.level), GameState.stars]
-	else:
-		resume_summary.text = "建立一份新档案，开始你的夜间自习"
-	resume_summary.add_theme_font_size_override("font_size", 17)
-	resume_summary.add_theme_color_override("font_color", UiTheme.COL_TEXT)
-	resume_box.add_child(resume_summary)
-	var resume_actions := HBoxContainer.new()
-	resume_actions.add_theme_constant_override("separation", 8)
-	resume_box.add_child(resume_actions)
+	var primary_center := CenterContainer.new()
+	primary_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_dock.add_child(primary_center)
+	var primary_row := HBoxContainer.new()
+	primary_row.custom_minimum_size.x = 680.0
+	primary_row.add_theme_constant_override("separation", 16)
+	primary_center.add_child(primary_row)
+
+	var primary_buttons: Array[Button] = []
 	if has_save:
-		var load_btn := _menu_button("继续上次游戏", UiTheme.COL_GOLD, true, func():
+		var continue_btn := _menu_button("继续游戏", UiTheme.COL_GOLD, true, func():
 			if _ensure_active_profile() and SaveManager.load_run():
 				_pop_modal(menu_layer)
 				menu_layer = null
 				GameState.run_state = GameState.RunState.EXPLORING
 				_setup_level()
 				hud.toast("已读取档案 %d · 第 %d 层" % [SaveManager.active_slot, GameState.level]))
-		load_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		load_btn.custom_minimum_size.y = 58
-		load_btn.add_theme_font_size_override("font_size", 20)
-		resume_actions.add_child(load_btn)
-		menu_buttons.append(load_btn)
-		resume_actions.add_child(_menu_link_button("新建档案", func(): _show_archives(true)))
+		continue_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		continue_btn.custom_minimum_size.y = 68.0
+		continue_btn.add_theme_font_size_override("font_size", 22)
+		primary_row.add_child(continue_btn)
+		primary_buttons.append(continue_btn)
 	else:
-		var start := _menu_button("开始游戏　→", UiTheme.COL_GOLD, true, func(): _show_archives(true))
-		start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		start.custom_minimum_size.y = 62
-		start.add_theme_font_size_override("font_size", 22)
-		resume_actions.add_child(start)
-		menu_buttons.append(start)
+		var start_btn := _menu_button("开始游戏", UiTheme.COL_GOLD, true, func(): _show_archives(true))
+		start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		start_btn.custom_minimum_size.y = 68.0
+		start_btn.add_theme_font_size_override("font_size", 22)
+		primary_row.add_child(start_btn)
+		primary_buttons.append(start_btn)
 
-	var destination_heading := Label.new()
-	destination_heading.text = "前往　/　DESTINATIONS"
-	destination_heading.add_theme_font_size_override("font_size", 12)
-	destination_heading.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	vbox.add_child(destination_heading)
-	var destination_row := HBoxContainer.new()
-	destination_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(destination_row)
-	var map_btn := _menu_button("章节地图\n选择楼层", UiTheme.COL_CYAN, false, func():
+	var chapter_btn := _menu_button("章节地图", UiTheme.COL_CYAN, false, func():
 		if not _ensure_active_profile():
-			hud.toast("还没有档案——先新建一个")
+			hud.toast("先建立一份档案")
 			_show_archives(true)
 			return
 		_show_level_select())
-	map_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	map_btn.custom_minimum_size.y = 74
-	map_btn.add_theme_font_size_override("font_size", 17)
-	destination_row.add_child(map_btn)
-	var shop_btn := _menu_button("星星商店\n★ %d" % GameState.stars, UiTheme.COL_PURPLE, false, func():
+	chapter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chapter_btn.custom_minimum_size.y = 68.0
+	chapter_btn.add_theme_font_size_override("font_size", 21)
+	primary_row.add_child(chapter_btn)
+	primary_buttons.append(chapter_btn)
+
+	var utility_row := HBoxContainer.new()
+	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	utility_row.add_theme_constant_override("separation", 3)
+	action_dock.add_child(utility_row)
+	utility_row.add_child(_menu_link_button("星星商店", func():
 		if not _ensure_active_profile():
-			hud.toast("还没有档案——先新建一个")
+			hud.toast("先建立一份档案")
 			_show_archives(true)
 			return
-		_show_shop())
-	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_btn.custom_minimum_size.y = 74
-	shop_btn.add_theme_font_size_override("font_size", 17)
-	destination_row.add_child(shop_btn)
-	menu_buttons.append(map_btn)
-	menu_buttons.append(shop_btn)
-
-	vbox.add_child(HSeparator.new())
-	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 4)
-	utility_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_child(utility_row)
+		_show_shop()))
 	utility_row.add_child(_menu_link_button("背包 / 装备", func(): _show_inventory()))
 	utility_row.add_child(_menu_link_button("档案管理", func(): _show_archives(false)))
 	utility_row.add_child(_menu_link_button("图鉴回看", func(): _show_archive_menu()))
 	if DevMode.enabled and DevMode.import_bank:
 		utility_row.add_child(_menu_link_button("导入题库", func(): _import_bank()))
-	var utility_footer := HBoxContainer.new()
-	utility_footer.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_child(utility_footer)
-	var tip := Label.new()
-	tip.text = "按 F 学习　·　通关后永久解锁下一层"
-	tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	tip.add_theme_font_size_override("font_size", 12)
-	utility_footer.add_child(tip)
-	utility_footer.add_child(_menu_link_button("退出", func(): get_tree().quit(), UiTheme.COL_RED))
+	utility_row.add_child(_menu_link_button("退出", func(): get_tree().quit(), Color(0.70, 0.43, 0.40)))
 
-	# 操作台与目的地卡错峰淡入，主档案卡优先出现。
-	panel.modulate.a = 0.0
-	var pt := create_tween()
-	pt.tween_property(panel, "modulate:a", 1.0, 0.22)
-	title.pivot_offset = Vector2(190, 80)
-	title.scale = Vector2(0.82, 0.82)
-	var tt := create_tween()
-	tt.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tt.tween_property(title, "scale", Vector2.ONE, 0.45)
-	for i in menu_buttons.size():
-		var b: Button = menu_buttons[i]
-		b.modulate.a = 0.0
-		b.scale = Vector2(0.96, 0.96)
+	# 片名先落下，随后主操作轻微浮现；不在文字/按钮上播放闪电。
+	title_zone.modulate.a = 0.0
+	var title_tween := create_tween()
+	title_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	title_tween.tween_property(title_zone, "modulate:a", 1.0, 0.55)
+	title.scale = Vector2(0.94, 0.94)
+	title.pivot_offset = Vector2(430.0, 95.0)
+	title_tween.parallel().tween_property(title, "scale", Vector2.ONE, 0.5)
+	for i in primary_buttons.size():
+		var button: Button = primary_buttons[i]
+		button.modulate.a = 0.0
 		var bt := create_tween()
-		bt.tween_interval(0.04 + 0.04 * i)
-		bt.tween_property(b, "modulate:a", 1.0, 0.18)
-		bt.parallel().tween_property(b, "scale", Vector2.ONE, 0.18)
+		bt.tween_interval(0.16 + 0.10 * i)
+		bt.tween_property(button, "modulate:a", 1.0, 0.2)
 
-	# C1/C8：左下角版本号 + 当前 BGM 曲名/作者（随 AudioManager 状态刷新）
 	menu_music_label = Label.new()
 	menu_music_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	menu_music_label.offset_left = 24.0
-	menu_music_label.offset_top = -34.0
-	menu_music_label.offset_right = 760.0
-	menu_music_label.offset_bottom = -12.0
-	menu_music_label.add_theme_font_size_override("font_size", 12)
-	menu_music_label.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	menu_music_label.offset_left = 20.0
+	menu_music_label.offset_top = -28.0
+	menu_music_label.offset_right = 500.0
+	menu_music_label.offset_bottom = -8.0
+	menu_music_label.add_theme_font_size_override("font_size", 11)
+	menu_music_label.add_theme_color_override("font_color", Color(0.68, 0.72, 0.66, 0.78))
 	menu_music_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_music_label.text = _menu_info_text()
 	menu_layer.add_child(menu_music_label)
-
-	_spawn_menu_lightning(menu_layer)
 
 
 ## C1/C8：菜单左下角信息条 = 版本号 + 正在播放的 BGM。
@@ -4040,7 +3953,48 @@ func _maybe_show_level_dialogue(level: int) -> void:
 	GameState.story_flags[key] = true
 	show_dialogue(data)
 
-func _build_menu_background(layer: CanvasLayer) -> void:
+func _build_menu_background(layer: CanvasLayer, immersive := false) -> void:
+	if immersive:
+		var scene_bg := TextureRect.new()
+		scene_bg.texture = load("res://art/cutscene/intro_classroom.png")
+		scene_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		scene_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		scene_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		scene_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		scene_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(scene_bg)
+
+		var tint := ColorRect.new()
+		tint.color = Color(0.025, 0.055, 0.043, 0.58)
+		if GameState.world == 2:
+			tint.color = Color(0.045, 0.035, 0.075, 0.64)
+		elif GameState.world == 3:
+			tint.color = Color(0.085, 0.025, 0.022, 0.66)
+		tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(tint)
+
+		var bottom_gradient := Gradient.new()
+		bottom_gradient.colors = PackedColorArray([
+			Color(0.01, 0.018, 0.016, 0.0),
+			Color(0.008, 0.014, 0.012, 0.86),
+		])
+		bottom_gradient.offsets = PackedFloat32Array([0.0, 1.0])
+		var gradient_texture := GradientTexture2D.new()
+		gradient_texture.gradient = bottom_gradient
+		gradient_texture.fill_from = Vector2(0.5, 0.0)
+		gradient_texture.fill_to = Vector2(0.5, 1.0)
+		var lower_shade := TextureRect.new()
+		lower_shade.texture = gradient_texture
+		lower_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lower_shade.stretch_mode = TextureRect.STRETCH_SCALE
+		lower_shade.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		lower_shade.offset_top = -250.0
+		lower_shade.offset_bottom = 0.0
+		lower_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(lower_shade)
+		return
+
 	# 主菜单背景跟随最近档案的世界：学校灰绿 / 地牢紫蓝 / 地狱红橙。
 	var bg_col := UiTheme.COL_BG
 	var horror_colors = [
