@@ -4,7 +4,7 @@
 - 最后操作：opencode（第二层音频 P2：clear/gameover 短句 + 安全屋 / 宝库 / 三拾取）
 - 分支：main
 - 本轮功能提交：`334fee3`（第二层音频 P2）；前项 `8d22298` P1 收尾、`abd62ef` 放宽门交互
-- 已推送 origin/main：`b7e526b`；`334fee3` 待推（`git -c http.proxy= -c https.proxy= push` 可用）
+- 已推送 origin/main：`8af5174`（本轮 docs 收口）；功能提交 `334fee3` 已随之推送
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
