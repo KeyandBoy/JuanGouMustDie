@@ -643,6 +643,12 @@
 - 代码：`_tick_contam_tier()`、`play_zone_shift / play_pickup / play_chalk_snap / play_notebook`；`main.gd` 用 `zone_index_at()` 变化触发区域切换
 - 仍未做（P2）：`dungeon_clear` / `dungeon_gameover`、安全屋循环、宝库、电池/净水/镜片拾取、幻听开门、混响微调
 
+【第二层音频 P2（2026-12-08）】
+- BGM 补齐最后两首：`dungeon_clear`（10s 空洞 drone，不落到主和弦）、`dungeon_gameover`（10s 深渊 drone + 7.2s 远处关门）；曲库 **在用 18 / 备用 4 / 待补 5**，第二层八条曲目全齐
+- SFX 五个：`dungeon/safe_door`（门锁）、`dungeon/vault`（铁门 + 锁叠轨）、`pickup/{battery,water,mirror}`；安全屋持续循环由 `dungeon_safe` BGM 承担（不再单独做 safe_loop）
+- 代码：`PICKUP_PATHS` 补三件；`play_safe_door / play_vault`；`main.gd` 第二层进安全屋播一次门锁
+- 仍未做：幻听开门（直接复用 `door_far`）、混响微调、空虚见底心跳加速 / 答题倒计时（等对应机制）
+
 【第三层世界设计定稿（2026-11-08）】
 - 详细方案见 `设计_第三层世界_11-15F.md`；本轮只出文档，不动代码
 - 范围：**11~15F**，还是"上楼"（第一层 1~5F 学校 / 第二层 6~10F 地牢 / 第三层 11~15F 地狱）

@@ -1794,6 +1794,8 @@ func _update_audio_space(in_safe: bool) -> void:
 ## 不能答题，怪物后续由 P7 的 AI 规则排除进入。
 func _enter_safe_room(_index: int) -> void:
 	hud.toast("安全屋：停留时理智 +6/秒、污染 -6/秒。这里不能答题，休息一下就走吧")
+	if GameState.world >= 2:
+		AudioManager.play_safe_door()
 	SaveManager.save_run()
 
 func _on_door_slam() -> void:

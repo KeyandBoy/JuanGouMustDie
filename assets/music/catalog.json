@@ -872,8 +872,8 @@
     {
       "id": "dungeon_clear",
       "title": "Hollow Victory",
-      "file": null,
-      "status": "missing",
+      "file": "res://assets/music/dungeon_clear.ogg",
+      "status": "active",
       "slots": [
         "dungeon_clear"
       ],
@@ -883,6 +883,7 @@
       "emotion": "空洞的胜利",
       "intensity": 3,
       "bpm": null,
+      "duration_sec": 10.0,
       "loop": false,
       "level_scope": [
         6,
@@ -893,18 +894,25 @@
       ],
       "layer_role": "base",
       "elements": [
-        "失真弦乐",
+        "空洞 drone",
         "长回响",
-        "低频收尾"
+        "不收束"
       ],
-      "notes": "第二层通关短句，8~12s，和第一层 clear_victory 明确区分。",
-      "license": null
+      "notes": "第二层通关短句 10s，和第一层 clear_victory 明确区分。freesound \"Airy sad drone (memories)\"（xkeril, CC0, 677071）取最稳定的 10s 窗口；故意不落到主和弦，赢下来也是空的。",
+      "license": {
+        "type": "CC0 1.0",
+        "commercial_ok": true,
+        "attribution_required": false,
+        "author": "xkeril",
+        "source": "https://freesound.org/people/xkeril/sounds/677071/",
+        "modified": true
+      }
     },
     {
       "id": "dungeon_gameover",
       "title": "Swallowed",
-      "file": null,
-      "status": "missing",
+      "file": "res://assets/music/dungeon_gameover.ogg",
+      "status": "active",
       "slots": [
         "dungeon_gameover"
       ],
@@ -914,6 +922,7 @@
       "emotion": "下沉",
       "intensity": 2,
       "bpm": null,
+      "duration_sec": 10.0,
       "loop": false,
       "level_scope": [
         6,
@@ -925,11 +934,18 @@
       "layer_role": "base",
       "elements": [
         "低频下沉",
-        "磁带减速",
-        "远处关门"
+        "远处关门",
+        "尾响吞没"
       ],
-      "notes": "第二层失败短句，8~12s，比 gameover_somber 更『被吞掉』。",
-      "license": null
+      "notes": "第二层失败短句 10s。freesound \"Hollow Abyss Drone\"（bassimat, CC0, 854854）取 10s + 7.2s 处叠 sfx/dungeon/door_far -18dB（kyles, CC0），最后 3.2s 淡出，像被从深处关在外面。",
+      "license": {
+        "type": "CC0 1.0",
+        "commercial_ok": true,
+        "attribution_required": false,
+        "author": "bassimat / kyles",
+        "source": "https://freesound.org/people/bassimat/sounds/854854/",
+        "modified": true
+      }
     }
   ]
 }

@@ -111,10 +111,18 @@ const ZONE_SHIFT_DB := -6.0
 ## 钥匙生成（规格 4.4）：粉笔断裂。
 const CHALK_SNAP_PATH := "res://assets/sfx/dungeon/chalk_snap.ogg"
 const CHALK_SNAP_DB := -5.0
-## 拾取（规格 4.4）：目前只有钥匙，其它道具等素材补齐再加。
+## 拾取（规格 4.4）：钥匙 / 电池 / 净水 / 镜片。
 const PICKUP_PATHS := {
 	"key": "res://assets/sfx/pickup/key.ogg",
+	"battery": "res://assets/sfx/pickup/battery.ogg",
+	"water": "res://assets/sfx/pickup/water.ogg",
+	"mirror": "res://assets/sfx/pickup/mirror.ogg",
 }
+## 安全屋进入（门锁）/ 宝库开锁（规格 4.4）。安全屋的持续循环由 dungeon_safe BGM 承担。
+const SAFE_DOOR_PATH := "res://assets/sfx/dungeon/safe_door.ogg"
+const SAFE_DOOR_DB := -5.0
+const VAULT_PATH := "res://assets/sfx/dungeon/vault.ogg"
+const VAULT_DB := -5.0
 const NOTEBOOK_OPEN_PATH := "res://assets/sfx/ui/notebook_open.ogg"
 const NOTEBOOK_CLOSE_PATH := "res://assets/sfx/ui/notebook_close.ogg"
 const NOTEBOOK_DB := -4.0
@@ -1029,6 +1037,20 @@ func play_chalk_snap() -> bool:
 	if not _exists(CHALK_SNAP_PATH):
 		return false
 	return play_sfx(CHALK_SNAP_PATH, CHALK_SNAP_DB)
+
+
+## 安全屋进入的门锁（规格 4.4）。
+func play_safe_door() -> bool:
+	if not _exists(SAFE_DOOR_PATH):
+		return false
+	return play_sfx(SAFE_DOOR_PATH, SAFE_DOOR_DB)
+
+
+## 宝库开锁（规格 4.4）。
+func play_vault() -> bool:
+	if not _exists(VAULT_PATH):
+		return false
+	return play_sfx(VAULT_PATH, VAULT_DB)
 
 
 ## 旧笔记本开 / 合（规格 4.4）；打开循环留给做电量衰减时再加。

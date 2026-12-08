@@ -35,7 +35,8 @@ func _ready() -> void:
 	# ---------- 1. 曲库条目 ----------
 	## 已接入的六首：必须 active；其中 calm/alert/chase/quiz 是同一 80 BPM 系列。
 	## clear / gameover 仍是 missing（短句素材后面补）。
-	var active_ids := ["dungeon_calm", "dungeon_alert", "dungeon_chase", "dungeon_quiz", "pyramid", "dungeon_safe"]
+	var active_ids := ["dungeon_calm", "dungeon_alert", "dungeon_chase", "dungeon_quiz", "pyramid", "dungeon_safe",
+		"dungeon_clear", "dungeon_gameover"]
 	var bpm80_ids := ["dungeon_calm", "dungeon_alert", "dungeon_chase", "dungeon_quiz"]
 	var want := ["dungeon_calm", "dungeon_alert", "dungeon_chase", "dungeon_quiz",
 		"pyramid", "dungeon_safe", "dungeon_clear", "dungeon_gameover"]
@@ -67,6 +68,9 @@ func _ready() -> void:
 				if bpm80_ids.has(id):
 					_check(int(d.get("bpm", 0)) == 80, "catalog: %s 标了 80 BPM (%s)" % [id, d.get("bpm")])
 				_check(float(d.get("duration_sec", 0.0)) > 5.0, "catalog: %s 标了时长" % id)
+				if id == "dungeon_clear" or id == "dungeon_gameover":
+					var dd := float(d.get("duration_sec", 0.0))
+					_check(dd >= 8.0 and dd <= 12.0, "catalog: %s 短句 8~12s (%.1f)" % [id, dd])
 				_check(d.get("license") is Dictionary, "catalog: %s 有 license 块" % id)
 			else:
 				_check(status == "missing", "catalog: %s 先标 missing (%s)" % [id, status])
@@ -154,16 +158,14 @@ func _ready() -> void:
 	_check(am._desired_key() == "happy", "key: 第一层仍是 happy (%s)" % am._desired_key())
 
 	# ---------- 6. 缺素材回退 ----------
-	# 已接入的槽位不再回退；仍缺素材的 clear / gameover 继续借第一层短句。
-	# 曲库条目带 level_scope 6~10，不设楼层 catalog_slot_path 会误判成缺素材。
+	# 八条第二层曲目全部接入后不再回退第一层；曲库条目带 level_scope 6~10，先设楼层。
 	GameState.world = 2
 	GameState.level = 6
-	_check(not am.catalog_slot_path("dungeon_calm").is_empty(), "fallback: dungeon_calm 已有文件")
-	_check(am._resolve_slot("dungeon_calm") == "dungeon_calm", "fallback: dungeon_calm 不再回退")
-	_check(am._resolve_slot("pyramid") == "pyramid", "fallback: pyramid 不再回退")
-	_check(am.catalog_slot_path("dungeon_clear").is_empty(), "fallback: dungeon_clear 仍缺")
-	_check(am._resolve_slot("dungeon_clear") == "cleared", "fallback: dungeon_clear → cleared")
-	_check(am._resolve_slot("dungeon_gameover") == "gameover", "fallback: dungeon_gameover → gameover")
+	var dungeon_ids := ["dungeon_calm", "dungeon_alert", "dungeon_chase", "dungeon_quiz",
+		"pyramid", "dungeon_safe", "dungeon_clear", "dungeon_gameover"]
+	for k in dungeon_ids:
+		_check(not am.catalog_slot_path(k).is_empty(), "fallback: %s 已有文件" % k)
+		_check(am._resolve_slot(k) == k, "fallback: %s 不再回退" % k)
 
 	# ---------- 7. duck ----------
 	var base_db := AudioServer.get_bus_volume_db(music_idx)
@@ -224,6 +226,8 @@ func _ready() -> void:
 		"res://assets/music/dungeon_quiz.ogg",
 		"res://assets/music/dungeon_safe.ogg",
 		"res://assets/music/pyramid.ogg",
+		"res://assets/music/dungeon_clear.ogg",
+		"res://assets/music/dungeon_gameover.ogg",
 		"res://assets/sfx/dungeon/tinnitus_loop.ogg",
 		"res://assets/sfx/dungeon/whisper_loop.ogg",
 		"res://assets/sfx/dungeon/whisper_hit.ogg",
@@ -234,7 +238,12 @@ func _ready() -> void:
 		"res://assets/sfx/dungeon/contam_tier_4.ogg",
 		"res://assets/sfx/dungeon/zone_shift.ogg",
 		"res://assets/sfx/dungeon/chalk_snap.ogg",
+		"res://assets/sfx/dungeon/safe_door.ogg",
+		"res://assets/sfx/dungeon/vault.ogg",
 		"res://assets/sfx/pickup/key.ogg",
+		"res://assets/sfx/pickup/battery.ogg",
+		"res://assets/sfx/pickup/water.ogg",
+		"res://assets/sfx/pickup/mirror.ogg",
 		"res://assets/sfx/ui/notebook_open.ogg",
 		"res://assets/sfx/ui/notebook_close.ogg",
 		"res://assets/sfx/pyramid/blade_drag_loop.ogg",
@@ -251,7 +260,12 @@ func _ready() -> void:
 	_check(am.play_zone_shift(), "event: 区域切换能播")
 	_check(am.play_chalk_snap(), "event: 粉笔断裂能播")
 	_check(am.play_pickup("key"), "event: 钥匙拾取能播")
+	_check(am.play_pickup("battery"), "event: 电池拾取能播")
+	_check(am.play_pickup("water"), "event: 净水使用能播")
+	_check(am.play_pickup("mirror"), "event: 镜片使用能播")
 	_check(not am.play_pickup("nope"), "event: 未登记的拾取返回 false")
+	_check(am.play_safe_door(), "event: 安全屋门锁能播")
+	_check(am.play_vault(), "event: 宝库开锁能播")
 	_check(am.play_notebook(true), "event: 笔记本开能播")
 	_check(am.play_notebook(false), "event: 笔记本合能播")
 	# 污染跨档：0 → 30 → 60 → 80 → 100，应依次触发 tier 1..4

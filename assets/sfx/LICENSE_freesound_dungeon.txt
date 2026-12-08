@@ -29,6 +29,13 @@
 | sfx/pickup/key.ogg | Keys Grabbed (53.3s) | Flip_Book | https://freesound.org/people/Flip_Book/sounds/850376/ |
 | sfx/ui/notebook_open.ogg | paperrustle.wav / Notebook Page Flipping (4.8s) | Mihacappy | https://freesound.org/people/Mihacappy/sounds/814247/ |
 | sfx/ui/notebook_close.ogg | book_snap_shut.wav (1.2s) | j1987 | https://freesound.org/people/j1987/sounds/573198/ |
+| music/dungeon_clear.ogg | Airy sad drone (memories) (55.4s) | xkeril | https://freesound.org/people/xkeril/sounds/677071/ |
+| music/dungeon_gameover.ogg | Hollow Abyss Drone (5:00) + sfx/dungeon/door_far | bassimat / kyles | https://freesound.org/people/bassimat/sounds/854854/ |
+| sfx/dungeon/safe_door.ogg | Bathroom Door Lock (5.6s) | swiftoid | https://freesound.org/people/swiftoid/sounds/184308/ |
+| sfx/dungeon/vault.ogg | Lock - strong door (1.7s) + Bank Vault Combination Lock (2.0s) | Vrymaa / Pixeliota | https://freesound.org/people/Vrymaa/sounds/734641/ |
+| sfx/pickup/battery.ogg | ELECBuzz Electric Hum Buzz 50Hz 01 (44.3s) | zazz.sound.design | https://freesound.org/people/zazz.sound.design/sounds/613566/ |
+| sfx/pickup/water.ogg | Pouring From Bottle 1 (4.4s) | AardsReal | https://freesound.org/people/AardsReal/sounds/845133/ |
+| sfx/pickup/mirror.ogg | Wine glass.wav (60.6s) | cabled_mess | https://freesound.org/people/cabled_mess/sounds/566925/ |
 
 处理说明（都属于 CC0 允许的修改）：
 - 用的是 Freesound 的 lq 预览文件（24 kHz），转成 44.1 kHz / OGG Vorbis。
