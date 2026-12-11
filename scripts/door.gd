@@ -153,8 +153,8 @@ func _draw() -> void:
 		start_angle = PI * 0.5
 		end_angle = PI * 0.5 - PI * 0.5 * dir
 
-	draw_arc(hinge, width, minf(start_angle, end_angle), maxf(start_angle, end_angle), 14, Color(0.45, 0.30, 0.16, 0.45), 1.4, true)
+	draw_arc(hinge, width, minf(start_angle, end_angle), maxf(start_angle, end_angle), 14, Color(0.72, 0.49, 0.22, 0.72), 1.8, true)
 	var leaf_end := closed_end.lerp(open_end, anim)
 	draw_line(hinge, leaf_end, Color(0.30, 0.18, 0.09, 0.55), 4.0)
-	draw_line(hinge, leaf_end, Color(0.65, 0.43, 0.23), 2.5)
-	draw_circle(leaf_end.lerp(hinge, 0.12), 2.0, Color(0.96, 0.82, 0.42))
+	draw_line(hinge, leaf_end, Color(0.82, 0.59, 0.32), 3.0)
+	draw_circle(leaf_end.lerp(hinge, 0.12), 2.5, Color(1.0, 0.87, 0.50))

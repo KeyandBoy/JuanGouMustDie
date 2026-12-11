@@ -3389,6 +3389,8 @@ func _draw() -> void:
 	var font := UiTheme.font()
 	for i in rooms.size():
 		var r: Rect2 = rooms[i]
+		# 低对比墙沿提示：随探索雾一起变暗，不改变灯光/迷雾覆盖范围。
+		draw_rect(r, Color(0.25, 0.28, 0.30, 0.22), false, 2.0)
 		if r.size.x < 90.0:
 			continue
 		var lp := Vector2(r.position.x + 9.0, r.position.y + 42.0)

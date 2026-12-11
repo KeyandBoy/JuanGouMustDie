@@ -26,7 +26,7 @@ const VISUAL_SCALE := 0.78
 
 var speed_walk := 240.0
 var speed_dash := 620.0
-var dash_duration := 0.18
+var dash_duration := 0.15
 var can_move := true
 var stun_timer := 0.0
 var face_dir := Vector2.DOWN
@@ -46,7 +46,7 @@ var passive_speed_mult := 1.0
 var noise_mult := 1.0
 var dash_charge_mult := 1.0
 
-const DASH_CHARGE_RATE := 100.0 / 5.0
+const DASH_CHARGE_RATE := 100.0 / 5.5
 
 func _ready() -> void:
 	add_to_group("player")

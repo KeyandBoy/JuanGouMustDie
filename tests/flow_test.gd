@@ -410,8 +410,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_check(inst.map != null and inst.map.rooms.size() > 0, "map generated (%d rooms)" % inst.map.rooms.size() if inst.map else "map null", failures)
 	_check(inst.player != null, "player spawned", failures)
-	_check(is_equal_approx(inst.player.DASH_CHARGE_RATE, 20.0),
-		"dash energy fully recharges in 5 seconds", failures)
+	_check(is_equal_approx(inst.player.DASH_CHARGE_RATE, 100.0 / 5.5),
+		"dash energy fully recharges in 5.5 seconds", failures)
 	_check(inst.hud != null, "hud spawned", failures)
 	_check(inst.quiz != null, "quiz spawned", failures)
 
@@ -655,6 +655,8 @@ func _ready() -> void:
 	_check(inst.player.is_dodging(), "dash: starts instantly when bar full", failures)
 	_check(is_equal_approx(inst.player.dash_timer, inst.player.dash_duration),
 		"dash: default burst keeps its short duration", failures)
+	_check(inst.player.dash_duration * inst.player.speed_dash > 0.12 * inst.player.speed_dash,
+		"dash: unequipped burst travels farther than badge burst", failures)
 	_check(GameState.dash_energy <= 0.01, "dash: spends one energy segment on launch (%.1f)" % GameState.dash_energy, failures)
 	_check(inst.player.velocity.x >= inst.player.speed_dash and inst.player.velocity.y == 0.0,
 		"dash: launches in facing direction at burst speed (%.0f, %.0f)" % [inst.player.velocity.x, inst.player.velocity.y], failures)
@@ -693,7 +695,7 @@ func _ready() -> void:
 	GameState.dash_energy = 0.0
 	inst.player._update_dash(1.0)
 	_check(is_equal_approx(GameState.dash_energy, inst.player.DASH_CHARGE_RATE * 0.5),
-		"equipment: half-rate badge stacks with doubled baseline recharge (%.2f)" % GameState.dash_energy, failures)
+		"equipment: half-rate badge stacks with baseline recharge (%.2f)" % GameState.dash_energy, failures)
 	GameState.dash_energy = 100.0
 	inst.player.face_dir = Vector2.RIGHT
 	inst.player.stun_timer = 0.0
