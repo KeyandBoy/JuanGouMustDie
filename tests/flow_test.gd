@@ -211,7 +211,7 @@ func _ready() -> void:
 
 	GameState.start_run("junior", ["math"])
 	_check(GameState.run_state == GameState.RunState.EXPLORING, "start_run -> EXPLORING", failures)
-	_check(is_equal_approx(GameState.emptiness, 100.0), "new run starts with full sanity", failures)
+	_check(is_equal_approx(GameState.emptiness, 60.0), "new run starts with 60 sanity", failures)
 	_check(is_equal_approx(GameState.dash_energy, GameState.dash_max_value()),
 		"new run starts with full dash energy", failures)
 	_check(GameState.study == 0.0, "study starts at 0", failures)
@@ -777,9 +777,9 @@ func _ready() -> void:
 		"save: dash energy round-trips", failures)
 	var migrated: bool = SaveManager.load_json_string(JSON.stringify({"level": 2, "inventory": []}))
 	_check(migrated and GameState.story_flags.is_empty() and GameState.play_time == 0.0, "save: unversioned file migrates to v2 defaults", failures)
-	_check(is_equal_approx(GameState.emptiness, 100.0)
+	_check(is_equal_approx(GameState.emptiness, 60.0)
 		and is_equal_approx(GameState.dash_energy, GameState.dash_max_value()),
-		"save: legacy profile defaults missing sanity and dash energy to full", failures)
+		"save: legacy profile defaults missing sanity to 60 and dash energy to full", failures)
 	_check(GameState.equipped_equipment.is_empty(), "save: legacy save defaults to no equipment", failures)
 	_check(GameState.owned_equipment.is_empty(), "save: legacy save defaults to no owned equipment", failures)
 	GameState.inventory.clear()

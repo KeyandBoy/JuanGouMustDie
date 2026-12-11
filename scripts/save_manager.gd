@@ -250,7 +250,7 @@ func _apply(d: Dictionary) -> bool:
 	GameState.subjects = typed
 	GameState.set_level(int(d.get("level", 1)))
 	GameState.study = float(d.get("study", 0.0))
-	GameState.emptiness = float(d.get("emptiness", 100.0))
+	GameState.emptiness = float(d.get("emptiness", 60.0))
 	GameState.contamination = float(d.get("contamination", 0.0))
 	GameState.notebook_fuel = float(d.get("notebook_fuel", GameState.NOTEBOOK_FUEL_MAX))
 	GameState.warnings = int(d.get("warnings", 0))

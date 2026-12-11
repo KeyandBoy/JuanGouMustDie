@@ -1,10 +1,10 @@
 # HANDOFF（双工具交接状态）
 
-- 更新时间：2026-12-08
-- 最后操作：opencode（第二层音频：补规格 4.1~4.4 余项事件音 + 空虚心跳层）
+- 更新时间：2026-12-11
+- 最后操作：opencode（新局初始理智值调整为 60）
 - 分支：main
-- 本轮功能提交：`e919f60`（规格余项 9 素材 + 心跳层）；前项 `334fee3` 音频 P2、`8d22298` P1 收尾
-- 已推送 origin/main：以 `git log -1` 为准（本条 docs 提交即最新 HEAD）；功能提交 `334fee3` 已推送
+- 本轮功能提交：待提交（新局初始理智值调整为 60）
+- 已推送 origin/main：`41ba42a`（提交前 HEAD）
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
