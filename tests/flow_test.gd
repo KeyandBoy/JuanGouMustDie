@@ -914,14 +914,50 @@ func _ready() -> void:
 	if bag_l != null:
 		for label in bag_l.find_children("*", "Label", true, false):
 			bag_labels.append((label as Label).text)
-	_check(bag_labels.has("随身背包") and bag_labels.any(func(t: String): return t.contains("常驻装备")),
-		"inventory: modal shows item bag and permanent equipment", failures)
-	_check(bag_labels.any(func(t: String): return t.contains("槽位 1　·　R"))
-		and bag_labels.any(func(t: String): return t.contains("槽位 2　·　T"))
-		and bag_labels.has("升级背包容量\n解锁此槽位"),
-		"inventory: item slots show hotkeys and locked capacity", failures)
+	_check(bag_labels.has("战 前 配 装") and bag_labels.has("随身背包")
+		and bag_labels.has("装备仓库"),
+		"loadout: modal separates equipped backpack from equipment warehouse", failures)
+	_check(bag_labels.has("？？？") and bag_labels.has("未解锁")
+		and not bag_labels.has("咖啡") and not bag_labels.has("面包"),
+		"loadout: locked equipment silhouettes shown, run consumables hidden", failures)
+	var loadout_buttons: Array[String] = []
 	if bag_l != null:
-		inst._pop_modal(bag_l)
+		for button in bag_l.find_children("*", "Button", true, false):
+			if not (button as Button).text.is_empty():
+				loadout_buttons.append((button as Button).text)
+	_check(loadout_buttons.any(func(t: String): return t.contains("升级扩容"))
+		and loadout_buttons.any(func(t: String): return t.contains("疾行徽章")),
+		"loadout: equipped badge and progressively locked slots are visible", failures)
+	var badge_slot_button: Button
+	if bag_l != null:
+		for button in bag_l.find_children("*", "Button", true, false):
+			if (button as Button).text.contains("疾行徽章"):
+				badge_slot_button = button as Button
+				break
+	if badge_slot_button != null:
+		badge_slot_button.pressed.emit()
+		await get_tree().process_frame
+		_check(not GameState.has_equipment("dash_overdrive"),
+			"loadout: clicking the pack slot removes the equipped badge", failures)
+		var refreshed_bag: CanvasLayer = inst.modal_stack.back() if not inst.modal_stack.is_empty() else null
+		if refreshed_bag != null:
+			for button in refreshed_bag.find_children("*", "Button", true, false):
+				var warehouse_button := button as Button
+				if (warehouse_button.has_meta("loadout_warehouse_card")
+					and String(warehouse_button.get_meta("equipment_id")) == "dash_overdrive"):
+					warehouse_button.pressed.emit()
+					break
+			await get_tree().process_frame
+			_check(GameState.has_equipment("dash_overdrive"),
+				"loadout: selecting owned warehouse equipment puts it in the pack", failures)
+	if bag_l != null:
+		var current_bag: CanvasLayer = inst.modal_stack.back() if not inst.modal_stack.is_empty() else null
+		if current_bag != null and current_bag.has_meta("inventory"):
+			inst._pop_modal(current_bag)
+	if menu_l != null:
+		inst._close_modals_above(menu_l)
+	_check(inst.modal_stack.size() == 1,
+		"loadout: modal stack returns to menu after editing equipment (%d)" % inst.modal_stack.size(), failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop stacks on menu (%d)" % inst.modal_stack.size(), failures)

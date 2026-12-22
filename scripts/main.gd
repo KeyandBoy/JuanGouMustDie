@@ -3363,154 +3363,274 @@ func _show_inventory() -> void:
 	UiTheme.apply(center)
 	layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(660, 0)
+	panel.custom_minimum_size = Vector2(1010, 520)
 	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	panel.add_child(box)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 10)
+	panel.add_child(root)
 	var title := Label.new()
-	title.text = "随身背包"
+	title.text = "战 前 配 装"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 25)
 	title.add_theme_color_override("font_color", UiTheme.COL_GREEN)
-	box.add_child(title)
-	var capacity := Label.new()
-	capacity.text = "消耗品　%d / %d 格　·　选择槽位可使用或调整顺序" % [
-		GameState.inventory.size(), GameState.item_capacity()]
-	capacity.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	capacity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(capacity)
-	box.add_child(HSeparator.new())
+	root.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "挑选已拥有的装备，装入本局背包"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	root.add_child(subtitle)
+	root.add_child(HSeparator.new())
 
-	var slot_grid := GridContainer.new()
-	slot_grid.columns = 3
-	slot_grid.add_theme_constant_override("h_separation", 8)
-	slot_grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(slot_grid)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(columns)
+
+	# 左侧背包：用背包外形承载逐步解锁的 3 个战前携带位。
+	var pack_panel := PanelContainer.new()
+	pack_panel.custom_minimum_size = Vector2(365, 0)
+	pack_panel.add_theme_stylebox_override("panel",
+		UiTheme.panel_style(UiTheme.COL_GREEN, Color(0.07, 0.10, 0.08, 0.96), 2))
+	columns.add_child(pack_panel)
+	var pack_box := VBoxContainer.new()
+	pack_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	pack_box.add_theme_constant_override("separation", 8)
+	pack_panel.add_child(pack_box)
+	var pack_heading := Label.new()
+	pack_heading.text = "随身背包"
+	pack_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pack_heading.add_theme_font_size_override("font_size", 19)
+	pack_heading.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+	pack_box.add_child(pack_heading)
+	var pack_note := Label.new()
+	pack_note.text = "已解锁 %d / %d 格" % [GameState.item_capacity(), GameState.ITEM_CAPACITY]
+	pack_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pack_note.add_theme_font_size_override("font_size", 12)
+	pack_note.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	pack_box.add_child(pack_note)
+
+	# 像素背包造型：肩带、包身、翻盖与正面槽位。
+	var straps := HBoxContainer.new()
+	straps.alignment = BoxContainer.ALIGNMENT_CENTER
+	straps.add_theme_constant_override("separation", 74)
+	pack_box.add_child(straps)
+	for _i in 2:
+		var strap := ColorRect.new()
+		strap.color = Color(0.30, 0.22, 0.16, 1.0)
+		strap.custom_minimum_size = Vector2(30, 20)
+		straps.add_child(strap)
+	var bag_body := PanelContainer.new()
+	bag_body.custom_minimum_size = Vector2(320, 235)
+	var bag_style := StyleBoxFlat.new()
+	bag_style.bg_color = Color(0.18, 0.25, 0.19, 1.0)
+	bag_style.border_color = Color(0.62, 0.50, 0.31, 1.0)
+	bag_style.set_border_width_all(4)
+	bag_style.set_corner_radius_all(0)
+	bag_style.content_margin_left = 10
+	bag_style.content_margin_right = 10
+	bag_style.content_margin_top = 10
+	bag_style.content_margin_bottom = 10
+	bag_body.add_theme_stylebox_override("panel", bag_style)
+	pack_box.add_child(bag_body)
+	var bag_front := VBoxContainer.new()
+	bag_front.add_theme_constant_override("separation", 8)
+	bag_body.add_child(bag_front)
+	var flap := PanelContainer.new()
+	flap.custom_minimum_size = Vector2(0, 42)
+	flap.add_theme_stylebox_override("panel",
+		UiTheme.panel_style(Color(0.72, 0.57, 0.33), Color(0.31, 0.23, 0.16), 2))
+	bag_front.add_child(flap)
+	var flap_label := Label.new()
+	flap_label.text = "JUANGOU　·　装备袋"
+	flap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	flap_label.add_theme_font_size_override("font_size", 13)
+	flap_label.add_theme_color_override("font_color", Color(0.96, 0.84, 0.58))
+	flap.add_child(flap_label)
+	var slot_row := HBoxContainer.new()
+	slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	slot_row.add_theme_constant_override("separation", 7)
+	bag_front.add_child(slot_row)
 	for i in GameState.ITEM_CAPACITY:
-		var item_id := GameState.inventory_item_id(i)
-		var slot_index := i
-		var unlocked := i < GameState.item_capacity()
-		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(196, 174)
-		var card_style := UiTheme.panel_style(
-			UiTheme.COL_PANEL_BORDER if unlocked else Color(0.35, 0.36, 0.34),
-			Color(0.08, 0.10, 0.09, 0.72), 2)
-		card.add_theme_stylebox_override("panel", card_style)
-		slot_grid.add_child(card)
-		var content := VBoxContainer.new()
-		content.add_theme_constant_override("separation", 5)
-		card.add_child(content)
-		var slot_heading := Label.new()
-		slot_heading.text = "槽位 %d　·　%s" % [i + 1, ["R", "T", "Y"][i]]
-		slot_heading.add_theme_font_size_override("font_size", 12)
-		slot_heading.add_theme_color_override("font_color", UiTheme.COL_GOLD if unlocked else UiTheme.COL_TEXT_DIM)
-		slot_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(slot_heading)
-
-		var icon_center := CenterContainer.new()
-		icon_center.custom_minimum_size = Vector2(0, 36)
-		content.add_child(icon_center)
-		var info := Label.new()
-		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		if item_id.is_empty():
-			if unlocked:
-				info.text = "空槽"
-				var empty_mark := Label.new()
-				empty_mark.text = "+"
-				empty_mark.add_theme_font_size_override("font_size", 26)
-				empty_mark.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-				icon_center.add_child(empty_mark)
-			else:
-				info.text = "升级背包容量\n解锁此槽位"
-				var lock_icon := UiIcons.lock()
-				if lock_icon != null:
-					var lock_rect := TextureRect.new()
-					lock_rect.texture = lock_icon
-					lock_rect.custom_minimum_size = Vector2(28, 28)
-					lock_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-					lock_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-					icon_center.add_child(lock_rect)
-				else:
-					var lock_label := Label.new()
-					lock_label.text = "锁"
-					lock_label.add_theme_font_size_override("font_size", 22)
-					icon_center.add_child(lock_label)
-		else:
-			var def := GameState.get_item_def(item_id)
-			info.text = "%s　×%d\n%s" % [
-				String(def.get("name", item_id)),
-				GameState.inventory_item_count(i), String(def.get("desc", ""))]
-			var item_icon := UiIcons.item(item_id)
-			if item_icon != null:
-				var icon_rect := TextureRect.new()
-				icon_rect.texture = item_icon
-				icon_rect.custom_minimum_size = Vector2(30, 30)
-				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-				icon_center.add_child(icon_rect)
-			else:
-				var swatch := ColorRect.new()
-				swatch.color = def.get("color", Color.GRAY)
-				swatch.custom_minimum_size = Vector2(24, 24)
-				icon_center.add_child(swatch)
-		info.add_theme_font_size_override("font_size", 12)
-		info.add_theme_color_override("font_color", UiTheme.COL_TEXT if unlocked else UiTheme.COL_TEXT_DIM)
-		content.add_child(info)
-		if not item_id.is_empty():
-			var use_btn := _menu_button("使用" if GameState.run_state == GameState.RunState.EXPLORING else "关卡内使用",
-				UiTheme.COL_GOLD, false, func():
-				_pop_modal(layer)
-				call_deferred("_use_item", slot_index))
-			use_btn.disabled = GameState.run_state != GameState.RunState.EXPLORING
-			use_btn.custom_minimum_size = Vector2(0, 34)
-			content.add_child(use_btn)
-			if i > 0 and not GameState.inventory_item_id(i - 1).is_empty():
-				var up_btn := _menu_button("前移", UiTheme.COL_CYAN, false, func():
-					GameState.move_inventory_slot(slot_index, slot_index - 1)
-					_pop_modal(layer)
-					_show_inventory())
-				up_btn.custom_minimum_size = Vector2(0, 30)
-				content.add_child(up_btn)
-	box.add_child(HSeparator.new())
-	var equipped_id := GameState.equipped_equipment
-	var equipment_text := "常驻装备　·　未佩戴"
-	if not equipped_id.is_empty() and GameState.EQUIPMENT_DEFS.has(equipped_id):
-		equipment_text = "常驻装备　·　%s（已佩戴）" % String(GameState.EQUIPMENT_DEFS[equipped_id]["name"])
-	var equipment_label := Label.new()
-	equipment_label.text = equipment_text
-	equipment_label.add_theme_color_override("font_color", UiTheme.COL_GOLD)
-	box.add_child(equipment_label)
-	var owned := false
-	for equipment_id in GameState.owned_equipment:
-		if not GameState.EQUIPMENT_DEFS.has(equipment_id):
-			continue
-		owned = true
-		var equipment_row := HBoxContainer.new()
-		box.add_child(equipment_row)
-		var equipment_info := Label.new()
-		equipment_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		equipment_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var equipment: Dictionary = GameState.EQUIPMENT_DEFS[equipment_id]
-		equipment_info.text = "%s　·　%s" % [String(equipment["name"]), String(equipment["desc"])]
-		equipment_row.add_child(equipment_info)
-		var is_equipped := GameState.equipped_equipment == equipment_id
-		var equip_btn := _menu_button("卸下" if is_equipped else "佩戴", UiTheme.COL_CYAN, false, func():
-			GameState.equip_equipment("" if is_equipped else equipment_id)
-			if SaveManager.has_save():
+		var slot_button := Button.new()
+		slot_button.custom_minimum_size = Vector2(88, 116)
+		slot_button.focus_mode = Control.FOCUS_ALL
+		slot_button.add_theme_font_size_override("font_size", 11)
+		var slot_unlocked := i < GameState.item_capacity()
+		var selected_id := GameState.equipped_equipment if i == 0 else ""
+		var slot_bg := StyleBoxFlat.new()
+		slot_bg.bg_color = Color(0.07, 0.10, 0.09, 0.94) if slot_unlocked else Color(0.035, 0.04, 0.04, 0.94)
+		slot_bg.border_color = UiTheme.COL_GOLD if not selected_id.is_empty() else (UiTheme.COL_PANEL_BORDER if slot_unlocked else Color(0.26, 0.28, 0.27))
+		slot_bg.set_border_width_all(2 if slot_unlocked else 1)
+		slot_bg.set_corner_radius_all(0)
+		slot_button.add_theme_stylebox_override("normal", slot_bg)
+		slot_button.add_theme_stylebox_override("hover", slot_bg)
+		slot_button.add_theme_stylebox_override("pressed", slot_bg)
+		if not slot_unlocked:
+			slot_button.text = "锁定\n\n升级扩容\n解锁"
+			slot_button.add_theme_color_override("font_color", Color(0.42, 0.44, 0.43))
+			slot_button.disabled = true
+		elif not selected_id.is_empty() and GameState.EQUIPMENT_DEFS.has(selected_id):
+			slot_button.text = "★\n疾行徽章\n\n点击取下"
+			slot_button.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+			slot_button.pressed.connect(func():
+				GameState.equip_equipment("")
 				SaveManager.save_run()
-			_pop_modal(layer)
-			_show_inventory())
-		equipment_row.add_child(equip_btn)
-	if not owned:
-		var no_equipment := Label.new()
-		no_equipment.text = "暂无常驻装备　·　可在星星商店兑换"
-		no_equipment.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-		box.add_child(no_equipment)
-	box.add_child(_menu_button("关闭", UiTheme.COL_CYAN, false, func(): _pop_modal(layer)))
+				_pop_modal(layer)
+				_show_inventory())
+		else:
+			slot_button.text = "%d\n\n＋\n空槽" % (i + 1)
+			slot_button.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		slot_row.add_child(slot_button)
+	var pack_footer := Label.new()
+	pack_footer.text = "已装入的装备会随角色进入本局"
+	pack_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pack_footer.add_theme_font_size_override("font_size", 11)
+	pack_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	pack_box.add_child(pack_footer)
+
+	# 右侧仓库：装备仅在拥有后可装入；未购买的徽章以灰影显示。
+	var warehouse_panel := PanelContainer.new()
+	warehouse_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	warehouse_panel.add_theme_stylebox_override("panel",
+		UiTheme.panel_style(UiTheme.COL_PANEL_BORDER, Color(0.06, 0.08, 0.08, 0.96), 2))
+	columns.add_child(warehouse_panel)
+	var warehouse_box := VBoxContainer.new()
+	warehouse_box.add_theme_constant_override("separation", 8)
+	warehouse_panel.add_child(warehouse_box)
+	var warehouse_heading := Label.new()
+	warehouse_heading.text = "装备仓库"
+	warehouse_heading.add_theme_font_size_override("font_size", 19)
+	warehouse_heading.add_theme_color_override("font_color", UiTheme.COL_CYAN)
+	warehouse_box.add_child(warehouse_heading)
+	var warehouse_hint := Label.new()
+	warehouse_hint.text = "点击已拥有的装备，放入左侧空槽"
+	warehouse_hint.add_theme_font_size_override("font_size", 12)
+	warehouse_hint.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	warehouse_box.add_child(warehouse_hint)
+	var warehouse_rule := HSeparator.new()
+	warehouse_box.add_child(warehouse_rule)
+	var equipment_grid := GridContainer.new()
+	equipment_grid.columns = 3
+	equipment_grid.add_theme_constant_override("h_separation", 9)
+	equipment_grid.add_theme_constant_override("v_separation", 9)
+	warehouse_box.add_child(equipment_grid)
+	for equipment_key in GameState.EQUIPMENT_DEFS:
+		var equipment_id := String(equipment_key)
+		var equipment: Dictionary = GameState.EQUIPMENT_DEFS[equipment_id]
+		var owns := GameState.owns_equipment(equipment_id)
+		var is_selected := GameState.equipped_equipment == equipment_id
+		var equipment_card := Button.new()
+		equipment_card.custom_minimum_size = Vector2(176, 220)
+		equipment_card.focus_mode = Control.FOCUS_ALL
+		equipment_card.text = ""
+		equipment_card.set_meta("loadout_warehouse_card", true)
+		equipment_card.set_meta("equipment_id", equipment_id)
+		var card_style := StyleBoxFlat.new()
+		card_style.bg_color = Color(0.09, 0.12, 0.11, 0.96) if owns else Color(0.035, 0.045, 0.045, 0.96)
+		card_style.border_color = UiTheme.COL_GOLD if is_selected else (UiTheme.COL_CYAN if owns else Color(0.27, 0.29, 0.29))
+		card_style.set_border_width_all(2 if owns else 1)
+		card_style.set_corner_radius_all(0)
+		equipment_card.add_theme_stylebox_override("normal", card_style)
+		equipment_card.add_theme_stylebox_override("hover", card_style)
+		equipment_card.add_theme_stylebox_override("pressed", card_style)
+		var card_content := VBoxContainer.new()
+		card_content.set_anchors_preset(Control.PRESET_FULL_RECT)
+		card_content.add_theme_constant_override("separation", 5)
+		card_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		equipment_card.add_child(card_content)
+		var emblem := CenterContainer.new()
+		emblem.custom_minimum_size = Vector2(0, 88)
+		card_content.add_child(emblem)
+		var emblem_disc := PanelContainer.new()
+		emblem_disc.custom_minimum_size = Vector2(68, 68)
+		var disc_style := StyleBoxFlat.new()
+		disc_style.bg_color = Color(0.30, 0.22, 0.08, 1.0) if owns else Color(0.12, 0.13, 0.13, 1.0)
+		disc_style.border_color = UiTheme.COL_GOLD if owns else Color(0.31, 0.33, 0.33)
+		disc_style.set_border_width_all(3)
+		disc_style.set_corner_radius_all(34)
+		emblem_disc.add_theme_stylebox_override("panel", disc_style)
+		emblem.add_child(emblem_disc)
+		var emblem_mark := Label.new()
+		emblem_mark.text = "★" if owns else "?"
+		emblem_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		emblem_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		emblem_mark.add_theme_font_size_override("font_size", 32)
+		emblem_mark.add_theme_color_override("font_color", UiTheme.COL_GOLD if owns else Color(0.30, 0.32, 0.32))
+		emblem_disc.add_child(emblem_mark)
+		var equipment_name := Label.new()
+		equipment_name.text = String(equipment.get("name", equipment_id)) if owns else "？？？"
+		equipment_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		equipment_name.add_theme_font_size_override("font_size", 14)
+		equipment_name.add_theme_color_override("font_color", UiTheme.COL_TEXT if owns else Color(0.36, 0.38, 0.38))
+		card_content.add_child(equipment_name)
+		var equipment_desc := Label.new()
+		equipment_desc.text = String(equipment.get("desc", "")) if owns else "未解锁装备\n在星星商店兑换"
+		equipment_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		equipment_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		equipment_desc.add_theme_font_size_override("font_size", 11)
+		equipment_desc.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM if owns else Color(0.32, 0.34, 0.34))
+		card_content.add_child(equipment_desc)
+		var card_status := Label.new()
+		card_status.text = "已装入" if is_selected else ("点击携带" if owns else "锁定 · %d★" % int(equipment.get("cost", 0)))
+		card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card_status.add_theme_font_size_override("font_size", 11)
+		card_status.add_theme_color_override("font_color", UiTheme.COL_GOLD if is_selected else (UiTheme.COL_CYAN if owns else Color(0.38, 0.40, 0.40)))
+		card_content.add_child(card_status)
+		equipment_card.pressed.connect(func():
+			if owns:
+				GameState.equip_equipment("" if is_selected else equipment_id)
+				SaveManager.save_run()
+				_pop_modal(layer)
+				_show_inventory()
+			else:
+				_pop_modal(layer)
+				_show_shop())
+		equipment_grid.add_child(equipment_card)
+	for _i in 2:
+		var shadow_card := PanelContainer.new()
+		shadow_card.custom_minimum_size = Vector2(176, 220)
+		var shadow_style := StyleBoxFlat.new()
+		shadow_style.bg_color = Color(0.035, 0.045, 0.045, 0.96)
+		shadow_style.border_color = Color(0.24, 0.27, 0.27)
+		shadow_style.set_border_width_all(1)
+		shadow_style.set_corner_radius_all(0)
+		shadow_card.add_theme_stylebox_override("panel", shadow_style)
+		equipment_grid.add_child(shadow_card)
+		var shadow_content := VBoxContainer.new()
+		shadow_content.alignment = BoxContainer.ALIGNMENT_CENTER
+		shadow_content.add_theme_constant_override("separation", 7)
+		shadow_card.add_child(shadow_content)
+		var shadow_icon := CenterContainer.new()
+		shadow_icon.custom_minimum_size = Vector2(0, 88)
+		shadow_content.add_child(shadow_icon)
+		var shadow_mark := Label.new()
+		shadow_mark.text = "◆"
+		shadow_mark.add_theme_font_size_override("font_size", 48)
+		shadow_mark.add_theme_color_override("font_color", Color(0.20, 0.23, 0.23, 0.72))
+		shadow_icon.add_child(shadow_mark)
+		var shadow_name := Label.new()
+		shadow_name.text = "？？？"
+		shadow_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shadow_name.add_theme_font_size_override("font_size", 14)
+		shadow_name.add_theme_color_override("font_color", Color(0.34, 0.36, 0.36))
+		shadow_content.add_child(shadow_name)
+		var shadow_hint := Label.new()
+		shadow_hint.text = "未解锁"
+		shadow_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shadow_hint.add_theme_font_size_override("font_size", 11)
+		shadow_hint.add_theme_color_override("font_color", Color(0.30, 0.32, 0.32))
+		shadow_content.add_child(shadow_hint)
+	var empty_warehouse := Control.new()
+	empty_warehouse.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	warehouse_box.add_child(empty_warehouse)
+	var warehouse_footer := Label.new()
+	warehouse_footer.text = "消耗道具仍在关卡内拾取；仓库只管理常驻装备"
+	warehouse_footer.add_theme_font_size_override("font_size", 11)
+	warehouse_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	warehouse_box.add_child(warehouse_footer)
+
+	root.add_child(_menu_button("关闭", UiTheme.COL_CYAN, false, func(): _pop_modal(layer)))
 
 func _show_menu() -> void:
 	# 主菜单展示最近档案；读取仅用于刷新界面，不改变存档。
