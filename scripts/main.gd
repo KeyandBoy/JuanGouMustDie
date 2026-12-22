@@ -3209,15 +3209,6 @@ func _show_shop() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_box.add_child(tabs)
-	var item_page := ScrollContainer.new()
-	item_page.name = "道具"
-	item_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	item_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var item_rows := VBoxContainer.new()
-	item_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	item_rows.add_theme_constant_override("separation", 6)
-	item_page.add_child(item_rows)
-	tabs.add_child(item_page)
 	var ability_page := ScrollContainer.new()
 	ability_page.name = "能力升级"
 	ability_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3287,17 +3278,6 @@ func _show_shop() -> void:
 		line.add_child(action)
 		return {"row": row, "title": item_title, "description": item_description,
 			"status": item_status, "button": action}
-
-	# 道具页只展示关卡内消耗品目录，不将拾取道具改成局外库存/购买。
-	for item_key in GameState.ITEM_DEFS:
-		var item_id := String(item_key)
-		var item_def: Dictionary = GameState.ITEM_DEFS[item_id]
-		var item_title := String(item_def.get("name", item_id))
-		var item_desc := String(item_def.get("desc", ""))
-		var item_row: Dictionary = add_shop_row.call(
-			item_rows, item_id, item_title, item_desc,
-			"本局消耗品", "关卡拾取", true, func() -> void: pass)
-		item_row["row"].set_meta("shop_category", "items")
 
 	for upgrade_key_variant in GameState.UPGRADE_DEFS:
 		var upgrade_key := String(upgrade_key_variant)

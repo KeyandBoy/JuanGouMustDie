@@ -999,10 +999,8 @@ func _ready() -> void:
 		_check(shop_l.layer <= 43, "modal: shop stays below fade layer (%d <= 43)" % shop_l.layer, failures)
 		_check(shop_l.layer == 41, "modal: shop uses stack depth (%d)" % shop_l.layer, failures)
 		var shop_tabs: TabContainer
-		var item_row_count := 0
 		var ability_row_count := 0
 		var equipment_row_count := 0
-		var item_action: Button
 		var ability_action: Button
 		for node in shop_l.find_children("*", "Control", true, false):
 			var control := node as Control
@@ -1010,29 +1008,23 @@ func _ready() -> void:
 				shop_tabs = control as TabContainer
 			if control.has_meta("shop_row"):
 				match String(control.get_meta("shop_category", "")):
-					"items": item_row_count += 1
 					"abilities": ability_row_count += 1
 					"equipment": equipment_row_count += 1
 		for button in shop_l.find_children("*", "Button", true, false):
 			var action := button as Button
 			if not action.has_meta("shop_purchase_button"):
 				continue
-			if String(action.get_meta("shop_item_id")) == "coffee":
-				item_action = action
-			elif String(action.get_meta("shop_item_id")) == "capacity":
+			if String(action.get_meta("shop_item_id")) == "capacity":
 				ability_action = action
-		_check(shop_tabs != null and shop_tabs.get_tab_count() == 3
-			and shop_tabs.get_tab_title(0) == "道具"
-			and shop_tabs.get_tab_title(1) == "能力升级"
-			and shop_tabs.get_tab_title(2) == "常驻装备",
-			"shop: item, ability and equipment sections are separated", failures)
-		_check(item_row_count == GameState.ITEM_DEFS.size()
-			and ability_row_count == GameState.UPGRADE_DEFS.size()
+		_check(shop_tabs != null and shop_tabs.get_tab_count() == 2
+			and shop_tabs.get_tab_title(0) == "能力升级"
+			and shop_tabs.get_tab_title(1) == "常驻装备",
+			"shop: only permanent upgrades and equipment sections are shown", failures)
+		_check(ability_row_count == GameState.UPGRADE_DEFS.size()
 			and equipment_row_count == GameState.EQUIPMENT_DEFS.size(),
-			"shop: each section lists detailed entries with the right count", failures)
-		_check(item_action != null and item_action.text == "关卡拾取" and item_action.disabled
-			and ability_action != null and (ability_action.text.contains("购买") or ability_action.text == "已满级"),
-			"shop: pickups are labeled while upgrades retain purchase buttons", failures)
+			"shop: upgrade and equipment sections list their detailed entries", failures)
+		_check(ability_action != null and (ability_action.text.contains("购买") or ability_action.text == "已满级"),
+			"shop: ability rows retain purchase buttons; temporary loot is excluded", failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop does not duplicate (%d)" % inst.modal_stack.size(), failures)
