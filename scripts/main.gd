@@ -3180,208 +3180,171 @@ func _show_shop() -> void:
 	UiTheme.apply(center)
 	layer.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 500)
+	panel.custom_minimum_size = Vector2(920, 610)
 	center.add_child(panel)
 	var shop_box := VBoxContainer.new()
-	shop_box.add_theme_constant_override("separation", 8)
+	shop_box.add_theme_constant_override("separation", 7)
 	panel.add_child(shop_box)
 	var title := Label.new()
 	title.text = "星星商店"
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 30)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", UiTheme.COL_GOLD)
 	shop_box.add_child(title)
 	var star_label := Label.new()
-	star_label.add_theme_font_size_override("font_size", 18)
+	star_label.add_theme_font_size_override("font_size", 20)
 	star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	star_label.modulate = Color(1.0, 0.85, 0.4)
 	star_label.text = "★ %d" % GameState.stars
 	shop_box.add_child(star_label)
 	var hint := Label.new()
-	hint.text = "点选格子购买或装备　·　悬停查看详情"
+	hint.text = "按类别浏览　·　每项说明与购买操作分开展示"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	hint.add_theme_font_size_override("font_size", 12)
 	shop_box.add_child(hint)
 	shop_box.add_child(HSeparator.new())
 
-	var shop_grid := GridContainer.new()
-	shop_grid.columns = 3
-	shop_grid.add_theme_constant_override("h_separation", 10)
-	shop_grid.add_theme_constant_override("v_separation", 8)
-	shop_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shop_box.add_child(shop_grid)
-	var shop_cells: Array[Dictionary] = []
-	var shop_symbols := {
-		"capacity": "格",
-		"dash_cd": "冲",
-		"dash_charges": "双",
-		"speed": "速",
-		"warnings": "警",
-	}
-	var shop_tooltip := PanelContainer.new()
-	shop_tooltip.set_meta("shop_tooltip", true)
-	shop_tooltip.visible = false
-	shop_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shop_tooltip.z_index = 200
-	shop_tooltip.add_theme_stylebox_override("panel",
-		UiTheme.panel_style(UiTheme.COL_GOLD, Color(0.035, 0.05, 0.045, 0.98), 2))
-	var shop_tooltip_label := Label.new()
-	shop_tooltip_label.custom_minimum_size = Vector2(220, 0)
-	shop_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	shop_tooltip_label.add_theme_font_size_override("font_size", 12)
-	shop_tooltip_label.add_theme_color_override("font_color", UiTheme.COL_TEXT)
-	shop_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shop_tooltip.add_child(shop_tooltip_label)
-	var show_shop_tooltip := func(target: Control, text: String) -> void:
-		shop_tooltip_label.text = text
-		shop_tooltip.visible = true
-		shop_tooltip.reset_size()
-		var viewport_size := get_viewport().get_visible_rect().size
-		var target_rect := target.get_global_rect()
-		var panel_rect := panel.get_global_rect()
-		var tip_x := panel_rect.position.x + panel_rect.size.x + 8.0
-		if tip_x + shop_tooltip.size.x > viewport_size.x - 8.0:
-			tip_x = panel_rect.position.x - shop_tooltip.size.x - 8.0
-		var tip_pos := Vector2(tip_x, target_rect.position.y)
-		tip_pos.x = clampf(tip_pos.x, 8.0, maxf(8.0, viewport_size.x - shop_tooltip.size.x - 8.0))
-		tip_pos.y = clampf(tip_pos.y, 8.0, maxf(8.0, viewport_size.y - shop_tooltip.size.y - 8.0))
-		shop_tooltip.position = tip_pos
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_box.add_child(tabs)
+	var item_page := ScrollContainer.new()
+	item_page.name = "道具"
+	item_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var item_rows := VBoxContainer.new()
+	item_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_rows.add_theme_constant_override("separation", 6)
+	item_page.add_child(item_rows)
+	tabs.add_child(item_page)
+	var ability_page := ScrollContainer.new()
+	ability_page.name = "能力升级"
+	ability_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ability_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var ability_rows := VBoxContainer.new()
+	ability_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ability_rows.add_theme_constant_override("separation", 6)
+	ability_page.add_child(ability_rows)
+	tabs.add_child(ability_page)
+	var equipment_page := ScrollContainer.new()
+	equipment_page.name = "常驻装备"
+	equipment_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var equipment_rows := VBoxContainer.new()
+	equipment_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equipment_rows.add_theme_constant_override("separation", 6)
+	equipment_page.add_child(equipment_rows)
+	tabs.add_child(equipment_page)
 
-	var refresh_shop := func() -> void:
-		star_label.text = "★ %d" % GameState.stars
-		for entry in shop_cells:
-			var card: Button = entry["card"]
-			var icon: Label = entry["icon"]
-			var cost_label: Label = entry["cost"]
-			var item_id := String(entry["id"])
-			var is_equipment: bool = bool(entry["equipment"])
-			var affordable := false
-			var tooltip_text := ""
-			if is_equipment:
-				var def: Dictionary = GameState.EQUIPMENT_DEFS[item_id]
-				var owns := GameState.owns_equipment(item_id)
-				var worn := GameState.has_equipment(item_id)
-				icon.text = "★"
-				cost_label.text = "已佩戴" if worn else ("已拥有" if owns else "★ %d" % int(def["cost"]))
-				affordable = owns or GameState.stars >= int(def["cost"])
-				tooltip_text = "%s\n%s\n%s" % [
-					String(def["name"]), String(def["desc"]),
-					"已佩戴" if worn else ("点击放入战前背包" if owns else "购买并佩戴 · %d★" % int(def["cost"]))]
-			else:
-				var def: Dictionary = GameState.UPGRADE_DEFS[item_id]
-				var level_now := GameState.upgrade_level(item_id)
-				var level_max := int(def["max"])
-				icon.text = String(shop_symbols.get(item_id, "＋"))
-				cost_label.text = "满级" if level_now >= level_max else "★ %d" % int(def["cost"])
-				affordable = level_now >= level_max or GameState.can_buy(item_id)
-				tooltip_text = "%s（%d / %d）\n%s\n%s" % [
-					String(def["name"]), level_now, level_max, String(def["desc"]),
-					"已满级" if level_now >= level_max else "升级 · %d★" % int(def["cost"])]
-			card.set_meta("shop_tip", tooltip_text)
-			var cell_style := StyleBoxFlat.new()
-			cell_style.bg_color = Color(0.10, 0.13, 0.12, 0.98) if affordable else Color(0.055, 0.065, 0.06, 0.98)
-			cell_style.border_color = UiTheme.COL_GOLD if affordable else Color(0.31, 0.34, 0.32)
-			cell_style.set_border_width_all(2)
-			cell_style.set_corner_radius_all(0)
-			card.add_theme_stylebox_override("normal", cell_style)
-			card.add_theme_stylebox_override("hover", cell_style)
-			card.add_theme_stylebox_override("pressed", cell_style)
-			icon.add_theme_color_override("font_color", UiTheme.COL_GOLD if affordable else UiTheme.COL_TEXT_DIM)
+	var ability_entries: Array[Dictionary] = []
+	var equipment_entries: Array[Dictionary] = []
+	var add_shop_row := func(parent: Control, item_id: String, title_text: String,
+			description_text: String, status_text: String, action_text: String,
+			action_disabled: bool, callback: Callable) -> Dictionary:
+		var row := PanelContainer.new()
+		row.set_meta("shop_row", true)
+		row.set_meta("shop_item_id", item_id)
+		row.custom_minimum_size = Vector2(0, 70)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_stylebox_override("panel",
+			UiTheme.panel_style(UiTheme.COL_PANEL_BORDER, Color(0.055, 0.075, 0.07, 0.95), 1))
+		parent.add_child(row)
+		var line := HBoxContainer.new()
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_theme_constant_override("separation", 12)
+		row.add_child(line)
+		var text_column := VBoxContainer.new()
+		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_column.add_theme_constant_override("separation", 2)
+		line.add_child(text_column)
+		var item_title := Label.new()
+		item_title.text = title_text
+		item_title.add_theme_font_size_override("font_size", 15)
+		item_title.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+		text_column.add_child(item_title)
+		var item_description := Label.new()
+		item_description.text = description_text
+		item_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		item_description.add_theme_font_size_override("font_size", 12)
+		item_description.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		text_column.add_child(item_description)
+		var item_status := Label.new()
+		item_status.text = status_text
+		item_status.custom_minimum_size.x = 110
+		item_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		item_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		item_status.add_theme_font_size_override("font_size", 11)
+		item_status.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+		line.add_child(item_status)
+		var action := Button.new()
+		action.set_meta("shop_purchase_button", true)
+		action.set_meta("shop_item_id", item_id)
+		action.text = action_text
+		action.custom_minimum_size = Vector2(128, 42)
+		action.disabled = action_disabled
+		action.pressed.connect(callback)
+		line.add_child(action)
+		return {"row": row, "title": item_title, "description": item_description,
+			"status": item_status, "button": action}
 
-	for key_variant in GameState.UPGRADE_DEFS:
-		var key := String(key_variant)
-		var item_card := Button.new()
-		item_card.custom_minimum_size = Vector2(92, 92)
-		item_card.focus_mode = Control.FOCUS_ALL
-		item_card.text = ""
-		item_card.set_meta("shop_cell", true)
-		item_card.set_meta("shop_item_id", key)
-		var cell_content := VBoxContainer.new()
-		cell_content.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cell_content.alignment = BoxContainer.ALIGNMENT_CENTER
-		cell_content.add_theme_constant_override("separation", 2)
-		cell_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		item_card.add_child(cell_content)
-		var icon := Label.new()
-		icon.text = String(shop_symbols.get(key, "＋"))
-		icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon.add_theme_font_size_override("font_size", 25)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell_content.add_child(icon)
-		var cost_label := Label.new()
-		cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cost_label.add_theme_font_size_override("font_size", 10)
-		cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell_content.add_child(cost_label)
-		shop_cells.append({"id": key, "equipment": false, "card": item_card, "icon": icon, "cost": cost_label})
-		item_card.mouse_entered.connect(func():
-			show_shop_tooltip.call(item_card, String(item_card.get_meta("shop_tip"))))
-		item_card.mouse_exited.connect(func(): shop_tooltip.visible = false)
-		item_card.focus_entered.connect(func():
-			show_shop_tooltip.call(item_card, String(item_card.get_meta("shop_tip"))))
-		item_card.focus_exited.connect(func(): shop_tooltip.visible = false)
-		item_card.pressed.connect(func():
-			var def: Dictionary = GameState.UPGRADE_DEFS[key]
-			if GameState.upgrade_level(key) >= int(def["max"]):
-				hud.toast("%s已满级" % String(def["name"]))
-			elif GameState.buy_upgrade(key):
-				hud.toast("已升级：%s" % String(def["name"]))
+	# 道具页只展示关卡内消耗品目录，不将拾取道具改成局外库存/购买。
+	for item_key in GameState.ITEM_DEFS:
+		var item_id := String(item_key)
+		var item_def: Dictionary = GameState.ITEM_DEFS[item_id]
+		var item_title := String(item_def.get("name", item_id))
+		var item_desc := String(item_def.get("desc", ""))
+		var item_row: Dictionary = add_shop_row.call(
+			item_rows, item_id, item_title, item_desc,
+			"本局消耗品", "关卡拾取", true, func() -> void: pass)
+		item_row["row"].set_meta("shop_category", "items")
+
+	for upgrade_key_variant in GameState.UPGRADE_DEFS:
+		var upgrade_key := String(upgrade_key_variant)
+		var upgrade_def: Dictionary = GameState.UPGRADE_DEFS[upgrade_key]
+		var upgrade_name := String(upgrade_def.get("name", upgrade_key))
+		var upgrade_row: Dictionary = add_shop_row.call(
+			ability_rows, upgrade_key, upgrade_name, String(upgrade_def.get("desc", "")),
+			"", "", false, func() -> void: pass)
+		upgrade_row["row"].set_meta("shop_category", "abilities")
+		ability_entries.append({"id": upgrade_key, "def": upgrade_def, "row": upgrade_row})
+		upgrade_row["button"].pressed.connect(func():
+			var current_def: Dictionary = GameState.UPGRADE_DEFS[upgrade_key]
+			if GameState.upgrade_level(upgrade_key) >= int(current_def["max"]):
+				hud.toast("%s已满级" % String(current_def["name"]))
+			elif GameState.buy_upgrade(upgrade_key):
+				hud.toast("已升级：%s" % String(current_def["name"]))
 				SaveManager.save_run()
 			else:
-				hud.toast("星星不足，无法升级：%s" % String(def["name"]))
-			refresh_shop.call())
-		shop_grid.add_child(item_card)
+				hud.toast("星星不足，无法升级：%s" % String(current_def["name"]))
+			_refresh_shop_rows(ability_entries, equipment_entries, star_label))
 
-	for equipment_key in GameState.EQUIPMENT_DEFS:
-		var equipment_id := String(equipment_key)
-		var equipment_card := Button.new()
-		equipment_card.custom_minimum_size = Vector2(92, 92)
-		equipment_card.focus_mode = Control.FOCUS_ALL
-		equipment_card.text = ""
-		equipment_card.set_meta("shop_cell", true)
-		equipment_card.set_meta("shop_item_id", equipment_id)
-		var equipment_content := VBoxContainer.new()
-		equipment_content.set_anchors_preset(Control.PRESET_FULL_RECT)
-		equipment_content.alignment = BoxContainer.ALIGNMENT_CENTER
-		equipment_content.add_theme_constant_override("separation", 2)
-		equipment_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		equipment_card.add_child(equipment_content)
-		var equipment_icon := Label.new()
-		equipment_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		equipment_icon.add_theme_font_size_override("font_size", 25)
-		equipment_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		equipment_content.add_child(equipment_icon)
-		var equipment_cost := Label.new()
-		equipment_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		equipment_cost.add_theme_font_size_override("font_size", 10)
-		equipment_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		equipment_content.add_child(equipment_cost)
-		shop_cells.append({"id": equipment_id, "equipment": true, "card": equipment_card, "icon": equipment_icon, "cost": equipment_cost})
-		equipment_card.mouse_entered.connect(func():
-			show_shop_tooltip.call(equipment_card, String(equipment_card.get_meta("shop_tip"))))
-		equipment_card.mouse_exited.connect(func(): shop_tooltip.visible = false)
-		equipment_card.focus_entered.connect(func():
-			show_shop_tooltip.call(equipment_card, String(equipment_card.get_meta("shop_tip"))))
-		equipment_card.focus_exited.connect(func(): shop_tooltip.visible = false)
-		equipment_card.pressed.connect(func():
+	for equipment_key_variant in GameState.EQUIPMENT_DEFS:
+		var equipment_id := String(equipment_key_variant)
+		var equipment_def: Dictionary = GameState.EQUIPMENT_DEFS[equipment_id]
+		var equipment_name := String(equipment_def.get("name", equipment_id))
+		var equipment_row: Dictionary = add_shop_row.call(
+			equipment_rows, equipment_id, equipment_name,
+			"%s（常驻装备）" % String(equipment_def.get("desc", "")),
+			"", "", false, func() -> void: pass)
+		equipment_row["row"].set_meta("shop_category", "equipment")
+		equipment_entries.append({"id": equipment_id, "def": equipment_def, "row": equipment_row})
+		equipment_row["button"].pressed.connect(func():
 			if GameState.owns_equipment(equipment_id):
 				if GameState.has_equipment(equipment_id):
-					hud.toast("已装入战前背包：%s" % String(GameState.EQUIPMENT_DEFS[equipment_id]["name"]))
+					hud.toast("已装入战前背包：%s" % equipment_name)
 				else:
 					GameState.equip_equipment(equipment_id)
-					hud.toast("已装入战前背包：%s" % String(GameState.EQUIPMENT_DEFS[equipment_id]["name"]))
+					hud.toast("已装入战前背包：%s" % equipment_name)
 					SaveManager.save_run()
 			elif GameState.purchase_equipment(equipment_id):
-				hud.toast("已购买并佩戴：%s" % String(GameState.EQUIPMENT_DEFS[equipment_id]["name"]))
+				hud.toast("已购买并佩戴：%s" % equipment_name)
 				SaveManager.save_run()
 			else:
 				hud.toast("星星不足，无法兑换该装备")
-			refresh_shop.call())
-		shop_grid.add_child(equipment_card)
+			_refresh_shop_rows(ability_entries, equipment_entries, star_label))
 
-	refresh_shop.call()
+	_refresh_shop_rows(ability_entries, equipment_entries, star_label)
 	var close := Button.new()
 	close.text = "返回"
 	close.custom_minimum_size = Vector2(0, 44)
@@ -3389,7 +3352,49 @@ func _show_shop() -> void:
 		SaveManager.save_run()
 		_pop_modal(layer))
 	shop_box.add_child(close)
-	layer.add_child(shop_tooltip)
+
+func _refresh_shop_rows(ability_entries: Array[Dictionary],
+		equipment_entries: Array[Dictionary], star_label: Label) -> void:
+	star_label.text = "★ %d" % GameState.stars
+	for entry in ability_entries:
+		var upgrade_id := String(entry["id"])
+		var def: Dictionary = entry["def"]
+		var row: Dictionary = entry["row"]
+		var level_now := GameState.upgrade_level(upgrade_id)
+		var level_max := int(def["max"])
+		var button: Button = row["button"]
+		var status: Label = row["status"]
+		status.text = "等级 %d / %d" % [level_now, level_max]
+		if level_now >= level_max:
+			button.text = "已满级"
+			button.disabled = true
+			status.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+		else:
+			button.text = "购买 %d★" % int(def["cost"])
+			button.disabled = not GameState.can_buy(upgrade_id)
+			status.add_theme_color_override("font_color",
+				UiTheme.COL_GOLD if GameState.can_buy(upgrade_id) else UiTheme.COL_TEXT_DIM)
+	for entry in equipment_entries:
+		var equipment_id := String(entry["id"])
+		var def: Dictionary = entry["def"]
+		var row: Dictionary = entry["row"]
+		var button: Button = row["button"]
+		var status: Label = row["status"]
+		if GameState.has_equipment(equipment_id):
+			button.text = "已装入"
+			button.disabled = true
+			status.text = "已拥有 · 已装入本局背包"
+			status.add_theme_color_override("font_color", UiTheme.COL_GREEN)
+		elif GameState.owns_equipment(equipment_id):
+			button.text = "装入背包"
+			button.disabled = false
+			status.text = "已拥有"
+			status.add_theme_color_override("font_color", UiTheme.COL_CYAN)
+		else:
+			button.text = "购买 %d★" % int(def.get("cost", 0))
+			button.disabled = GameState.stars < int(def.get("cost", 0))
+			status.text = "永久装备"
+			status.add_theme_color_override("font_color", UiTheme.COL_GOLD)
 
 func _volume_settings_box() -> Control:
 	var box := VBoxContainer.new()

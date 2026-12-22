@@ -998,27 +998,41 @@ func _ready() -> void:
 		_check(shop_l.layer > menu_l.layer, "modal: shop above opener (%d > %d)" % [shop_l.layer, menu_l.layer], failures)
 		_check(shop_l.layer <= 43, "modal: shop stays below fade layer (%d <= 43)" % shop_l.layer, failures)
 		_check(shop_l.layer == 41, "modal: shop uses stack depth (%d)" % shop_l.layer, failures)
-		var shop_item_ids: Array[String] = []
-		var shop_tooltip: Control
-		var first_shop_cell: Button
+		var shop_tabs: TabContainer
+		var item_row_count := 0
+		var ability_row_count := 0
+		var equipment_row_count := 0
+		var item_action: Button
+		var ability_action: Button
 		for node in shop_l.find_children("*", "Control", true, false):
 			var control := node as Control
-			if control.has_meta("shop_tooltip"):
-				shop_tooltip = control
+			if control is TabContainer:
+				shop_tabs = control as TabContainer
+			if control.has_meta("shop_row"):
+				match String(control.get_meta("shop_category", "")):
+					"items": item_row_count += 1
+					"abilities": ability_row_count += 1
+					"equipment": equipment_row_count += 1
 		for button in shop_l.find_children("*", "Button", true, false):
-			var cell := button as Button
-			if cell.has_meta("shop_cell"):
-				shop_item_ids.append(String(cell.get_meta("shop_item_id")))
-				if first_shop_cell == null:
-					first_shop_cell = cell
-		_check(shop_item_ids.size() == GameState.UPGRADE_DEFS.size() + GameState.EQUIPMENT_DEFS.size()
-			and shop_item_ids.has("dash_overdrive"),
-			"shop: compact cells include upgrades and permanent equipment (%s)" % str(shop_item_ids), failures)
-		if shop_tooltip != null and first_shop_cell != null:
-			first_shop_cell.mouse_entered.emit()
-			_check(shop_tooltip.visible, "shop: hovering a small cell opens item details", failures)
-			first_shop_cell.mouse_exited.emit()
-			_check(not shop_tooltip.visible, "shop: leaving a small cell hides item details", failures)
+			var action := button as Button
+			if not action.has_meta("shop_purchase_button"):
+				continue
+			if String(action.get_meta("shop_item_id")) == "coffee":
+				item_action = action
+			elif String(action.get_meta("shop_item_id")) == "capacity":
+				ability_action = action
+		_check(shop_tabs != null and shop_tabs.get_tab_count() == 3
+			and shop_tabs.get_tab_title(0) == "道具"
+			and shop_tabs.get_tab_title(1) == "能力升级"
+			and shop_tabs.get_tab_title(2) == "常驻装备",
+			"shop: item, ability and equipment sections are separated", failures)
+		_check(item_row_count == GameState.ITEM_DEFS.size()
+			and ability_row_count == GameState.UPGRADE_DEFS.size()
+			and equipment_row_count == GameState.EQUIPMENT_DEFS.size(),
+			"shop: each section lists detailed entries with the right count", failures)
+		_check(item_action != null and item_action.text == "关卡拾取" and item_action.disabled
+			and ability_action != null and (ability_action.text.contains("购买") or ability_action.text == "已满级"),
+			"shop: pickups are labeled while upgrades retain purchase buttons", failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop does not duplicate (%d)" % inst.modal_stack.size(), failures)
