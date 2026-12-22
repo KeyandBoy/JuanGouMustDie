@@ -906,10 +906,6 @@ func _start_level(p_level: int = 1, practice := false) -> void:
 		GameState.game_cleared = was_cleared
 	GameState.get_random_phase()
 	_setup_level(true)
-	hud.toast("%s · %dF · %s · 目标：净答对 %.0f 题%s" % [
-		GameState.world_title(p_level), GameState.level,
-		GameState.get_phase_label(), GameState.study_goal,
-		" · 章节练习" if practice else ""])
 
 func _random_spawn_position() -> Vector2:
 	if map == null or map.rooms.is_empty():
@@ -1226,8 +1222,6 @@ func _spawn_anti_tyrant_drops() -> void:
 		add_child(pickup)
 
 func _on_item_picked(item_id: String) -> void:
-	var def: Dictionary = GameState.get_item_def(item_id)
-	hud.toast("拾取 %s：%s" % [String(def.get("name", item_id)), String(def.get("desc", ""))])
 	if hud != null and player != null:
 		# A8：图标从地面飞进背包槽，落位时槽位闪一下（音效由音频窗口接）
 		hud.fly_item(item_id, player.global_position + Vector2(0.0, -18.0))
@@ -1516,26 +1510,23 @@ func _nearest_door(max_dist: float) -> Node2D:
 
 func _update_prompt() -> void:
 	if studying and not study_paused:
-		hud.set_prompt("学习中…（F 暂停 · ESC 起身）")
+		hud.set_prompt("F 暂停学习　·　ESC 起身")
 		return
 	if studying and study_paused:
 		var pd := _nearest_door(DOOR_INTERACT_RANGE)
 		if pd != null:
-			hud.set_prompt("按 E 关门" if pd.is_open else "按 E 开门")
+			hud.set_prompt("E 关门" if pd.is_open else "E 开门")
 		else:
-			hud.set_prompt("学习已暂停（F 继续 · ESC 起身）")
+			hud.set_prompt("F 继续学习　·　ESC 起身")
 		return
 	var desk := _nearest_desk(40.0)
 	var door := _nearest_door(DOOR_INTERACT_RANGE)
 	if door != null and (desk == null or player.position.distance_to(door.position) <= player.position.distance_to(desk.position)):
-		hud.set_prompt("按 E 关门" if door.is_open else "按 E 开门")
+		hud.set_prompt("E 关门" if door.is_open else "E 开门")
 	elif desk != null:
-		hud.set_prompt(desk.get_prompt())
+		hud.set_prompt("F 学习　·　效率 %.1f×" % desk.efficiency)
 	else:
-		var eff := 1.0
-		if map != null:
-			eff = map.study_efficiency_at(player.position)
-		hud.set_prompt("按 F 学习（效率 %.2f 倍）· Shift 冲刺 · WASD 移动 · ESC 菜单" % eff)
+		hud.set_prompt("")
 
 func _on_player_interact() -> void:
 	if GameState.run_state == GameState.RunState.QUIZ:
@@ -1761,7 +1752,7 @@ func _on_room_entered(index: int) -> void:
 		if not GameState.exam_hint and GameState.explored_rooms >= int(ceil(float(map.rooms.size()) * 0.6)):
 			GameState.exam_hint = true
 			hud.toast("探索度已达 60%：解锁「考试范围」，答题会排除一个错误选项")
-	hud.toast("进入 %s" % String(map.room_names[index]))
+	# 普通房间进入不弹重复通知；楼层/区域信息已在 HUD 和小地图显示。
 	if map.is_safe_room_index(index):
 		_enter_safe_room(index)
 
@@ -2466,7 +2457,6 @@ func _begin_ascend() -> void:
 	await _fade_from_black(0.6)
 	transitioning = false
 	player.can_move = true
-	hud.toast("第 %d 层 · %s · 目标：净答对 %.0f 题" % [GameState.level, GameState.get_phase_label(), GameState.study_goal])
 	SaveManager.save_run()
 
 func _ascend_step_to(target: Vector2) -> void:
@@ -3385,43 +3375,106 @@ func _show_inventory() -> void:
 	title.add_theme_color_override("font_color", UiTheme.COL_GREEN)
 	box.add_child(title)
 	var capacity := Label.new()
-	capacity.text = "消耗品　%d / %d 格　·　R / T / Y 快捷使用" % [
+	capacity.text = "消耗品　%d / %d 格　·　选择槽位可使用或调整顺序" % [
 		GameState.inventory.size(), GameState.item_capacity()]
 	capacity.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	capacity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(capacity)
 	box.add_child(HSeparator.new())
-	for i in GameState.item_capacity():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		box.add_child(row)
+
+	var slot_grid := GridContainer.new()
+	slot_grid.columns = 3
+	slot_grid.add_theme_constant_override("h_separation", 8)
+	slot_grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(slot_grid)
+	for i in GameState.ITEM_CAPACITY:
 		var item_id := GameState.inventory_item_id(i)
 		var slot_index := i
+		var unlocked := i < GameState.item_capacity()
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(196, 174)
+		var card_style := UiTheme.panel_style(
+			UiTheme.COL_PANEL_BORDER if unlocked else Color(0.35, 0.36, 0.34),
+			Color(0.08, 0.10, 0.09, 0.72), 2)
+		card.add_theme_stylebox_override("panel", card_style)
+		slot_grid.add_child(card)
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation", 5)
+		card.add_child(content)
+		var slot_heading := Label.new()
+		slot_heading.text = "槽位 %d　·　%s" % [i + 1, ["R", "T", "Y"][i]]
+		slot_heading.add_theme_font_size_override("font_size", 12)
+		slot_heading.add_theme_color_override("font_color", UiTheme.COL_GOLD if unlocked else UiTheme.COL_TEXT_DIM)
+		slot_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(slot_heading)
+
+		var icon_center := CenterContainer.new()
+		icon_center.custom_minimum_size = Vector2(0, 36)
+		content.add_child(icon_center)
 		var info := Label.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		if item_id.is_empty():
-			info.text = "槽位 %d　·　空" % (i + 1)
+			if unlocked:
+				info.text = "空槽"
+				var empty_mark := Label.new()
+				empty_mark.text = "+"
+				empty_mark.add_theme_font_size_override("font_size", 26)
+				empty_mark.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+				icon_center.add_child(empty_mark)
+			else:
+				info.text = "升级背包容量\n解锁此槽位"
+				var lock_icon := UiIcons.lock()
+				if lock_icon != null:
+					var lock_rect := TextureRect.new()
+					lock_rect.texture = lock_icon
+					lock_rect.custom_minimum_size = Vector2(28, 28)
+					lock_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					lock_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					icon_center.add_child(lock_rect)
+				else:
+					var lock_label := Label.new()
+					lock_label.text = "锁"
+					lock_label.add_theme_font_size_override("font_size", 22)
+					icon_center.add_child(lock_label)
 		else:
 			var def := GameState.get_item_def(item_id)
-			info.text = "槽位 %d　·　%s ×%d\n%s" % [
-				i + 1, String(def.get("name", item_id)),
+			info.text = "%s　×%d\n%s" % [
+				String(def.get("name", item_id)),
 				GameState.inventory_item_count(i), String(def.get("desc", ""))]
-		row.add_child(info)
+			var item_icon := UiIcons.item(item_id)
+			if item_icon != null:
+				var icon_rect := TextureRect.new()
+				icon_rect.texture = item_icon
+				icon_rect.custom_minimum_size = Vector2(30, 30)
+				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				icon_center.add_child(icon_rect)
+			else:
+				var swatch := ColorRect.new()
+				swatch.color = def.get("color", Color.GRAY)
+				swatch.custom_minimum_size = Vector2(24, 24)
+				icon_center.add_child(swatch)
+		info.add_theme_font_size_override("font_size", 12)
+		info.add_theme_color_override("font_color", UiTheme.COL_TEXT if unlocked else UiTheme.COL_TEXT_DIM)
+		content.add_child(info)
 		if not item_id.is_empty():
 			var use_btn := _menu_button("使用" if GameState.run_state == GameState.RunState.EXPLORING else "关卡内使用",
 				UiTheme.COL_GOLD, false, func():
 				_pop_modal(layer)
 				call_deferred("_use_item", slot_index))
 			use_btn.disabled = GameState.run_state != GameState.RunState.EXPLORING
-			use_btn.custom_minimum_size.x = 86
-			row.add_child(use_btn)
+			use_btn.custom_minimum_size = Vector2(0, 34)
+			content.add_child(use_btn)
 			if i > 0 and not GameState.inventory_item_id(i - 1).is_empty():
 				var up_btn := _menu_button("前移", UiTheme.COL_CYAN, false, func():
 					GameState.move_inventory_slot(slot_index, slot_index - 1)
 					_pop_modal(layer)
 					_show_inventory())
-				up_btn.custom_minimum_size.x = 76
-				row.add_child(up_btn)
+				up_btn.custom_minimum_size = Vector2(0, 30)
+				content.add_child(up_btn)
 	box.add_child(HSeparator.new())
 	var equipped_id := GameState.equipped_equipment
 	var equipment_text := "常驻装备　·　未佩戴"
@@ -3778,25 +3831,163 @@ func _show_level_select(p_world: int = 0) -> void:
 	building_sign.add_theme_font_size_override("font_size", 13)
 	building_sign.add_theme_color_override("font_color", UiTheme.get_button_color(world - 1))
 	building_column.add_child(building_sign)
-	var floors := VBoxContainer.new()
+	var floors := Control.new()
+	floors.custom_minimum_size = Vector2(700, 340)
 	floors.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	floors.add_theme_constant_override("separation", 8)
 	building_column.add_child(floors)
+	# 教学楼剖面：屋檐、楼层横梁、教室窗格和首层入口，让路径围绕校园建筑盘旋。
+	var building_shadow := ColorRect.new()
+	building_shadow.color = Color(0.0, 0.0, 0.0, 0.48)
+	building_shadow.position = Vector2(265, 23)
+	building_shadow.size = Vector2(155, 312)
+	building_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(building_shadow)
+	var school_facade := ColorRect.new()
+	school_facade.color = Color(0.23, 0.29, 0.25, 0.98)
+	school_facade.position = Vector2(258, 16)
+	school_facade.size = Vector2(155, 318)
+	school_facade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(school_facade)
+	var roof := ColorRect.new()
+	roof.color = Color(0.43, 0.35, 0.27, 1.0)
+	roof.position = Vector2(246, 10)
+	roof.size = Vector2(179, 12)
+	roof.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(roof)
+	var roof_edge := ColorRect.new()
+	roof_edge.color = UiTheme.get_button_color(world - 1)
+	roof_edge.position = Vector2(246, 20)
+	roof_edge.size = Vector2(179, 3)
+	roof_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(roof_edge)
+	var facade_sign := Label.new()
+	facade_sign.text = "教  学  楼"
+	facade_sign.position = Vector2(285, 25)
+	facade_sign.size = Vector2(100, 22)
+	facade_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	facade_sign.add_theme_font_size_override("font_size", 12)
+	facade_sign.add_theme_color_override("font_color", Color(0.86, 0.78, 0.56))
+	facade_sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(facade_sign)
+	var floor_count := lv_last - lv_first + 1
+	for floor_index in floor_count:
+		var beam := ColorRect.new()
+		beam.color = Color(0.54, 0.56, 0.45, 0.72)
+		beam.position = Vector2(258, 54 + float(floor_index) * 58)
+		beam.size = Vector2(155, 4)
+		beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		floors.add_child(beam)
+		for window_x in [270.0, 365.0]:
+			var window_frame := ColorRect.new()
+			window_frame.color = Color(0.12, 0.17, 0.17, 1.0)
+			window_frame.position = Vector2(window_x, 64 + float(floor_index) * 58)
+			window_frame.size = Vector2(38, 25)
+			window_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			floors.add_child(window_frame)
+			var window_light := ColorRect.new()
+			window_light.color = Color(0.66, 0.65, 0.43, 0.62) if floor_index % 2 == 0 else Color(0.31, 0.42, 0.40, 0.8)
+			window_light.position = window_frame.position + Vector2(3, 3)
+			window_light.size = Vector2(32, 19)
+			window_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			floors.add_child(window_light)
+	var entrance := ColorRect.new()
+	entrance.color = Color(0.10, 0.15, 0.15, 1.0)
+	entrance.position = Vector2(316, 276)
+	entrance.size = Vector2(42, 58)
+	entrance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(entrance)
+	var entrance_light := ColorRect.new()
+	entrance_light.color = Color(0.68, 0.57, 0.31, 0.65)
+	entrance_light.position = Vector2(321, 281)
+	entrance_light.size = Vector2(32, 24)
+	entrance_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	floors.add_child(entrance_light)
+
+	# 螺旋楼梯围绕教学楼外墙盘旋上升。
+	var spiral_points := PackedVector2Array()
+	for step in range(floor_count - 1):
+		for sample in 8:
+			var progress := float(sample) / 8.0
+			var turn := float(step) + progress
+			var angle := -PI * 0.5 + turn * PI * 0.5
+			spiral_points.append(Vector2(
+				340.0 + cos(angle) * 155.0,
+				52.0 + turn * 58.0))
+	var last_angle := -PI * 0.5 + float(floor_count - 1) * PI * 0.5
+	spiral_points.append(Vector2(
+		340.0 + cos(last_angle) * 155.0,
+		52.0 + float(floor_count - 1) * 58.0))
+	if spiral_points.size() >= 2:
+		var stair := Line2D.new()
+		stair.points = spiral_points
+		stair.width = 7.0
+		stair.default_color = Color(0.60, 0.68, 0.61, 0.72)
+		floors.add_child(stair)
+		var stair_highlight := Line2D.new()
+		stair_highlight.points = spiral_points
+		stair_highlight.width = 2.0
+		stair_highlight.default_color = UiTheme.get_button_color(world - 1).lightened(0.12)
+		floors.add_child(stair_highlight)
 	var card_nodes: Array[Control] = []
 	var focus_row: Control = null
 	var focus_btn: Button = null
 	var main_lv: int = clampi(GameState.max_cleared_level, lv_first, lv_last)
 
-	# 高楼层在上、低楼层在下：从已通关/当前层向下练习，也保留“向上爬”的方向感。
+	# 小楼层牌放在教学楼立面内并与楼层横梁对齐，外侧路线负责表现螺旋爬升。
 	for lv in range(lv_last, lv_first - 1, -1):
+		var floor_step := lv_last - lv
+		var row_center_x := 315.0 if floor_step % 2 == 0 else 365.0
+		var row_center_y := 52.0 + float(floor_step) * 58.0
 		var accent := UiTheme.get_button_color(lv - 1)
 		var unlocked: bool = GameState.is_level_unlocked(lv)
 		var best: int = GameState.star_best(lv)
 		var cleared: bool = best > 0 or lv < GameState.max_cleared_level
 
-		var row := PanelContainer.new()
-		row.custom_minimum_size = Vector2(0, 64)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var row := Control.new()
+		row.custom_minimum_size = Vector2(350, 64)
+		row.size = Vector2(350, 64)
+		row.position = Vector2(row_center_x - 175.0, row_center_y - 32.0)
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_to_group("level_markers")
+		row.set_meta("level", lv)
+		floors.add_child(row)
+
+		var compact := PanelContainer.new()
+		compact.position = Vector2(145, 6)
+		compact.size = Vector2(60, 52)
+		compact.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var compact_sb := UiTheme.panel_style(
+			accent if unlocked else Color(0.35, 0.33, 0.42),
+			Color(0.11, 0.08, 0.19, 0.98), 2)
+		if lv == main_lv and unlocked:
+			compact_sb.border_width_left = 5
+		compact.add_theme_stylebox_override("panel", compact_sb)
+		row.add_child(compact)
+		var compact_content := VBoxContainer.new()
+		compact_content.alignment = BoxContainer.ALIGNMENT_CENTER
+		compact_content.add_theme_constant_override("separation", 0)
+		compact_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		compact.add_child(compact_content)
+		var compact_floor := Label.new()
+		compact_floor.text = "%dF" % lv
+		compact_floor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		compact_floor.add_theme_font_size_override("font_size", 18)
+		compact_floor.add_theme_color_override("font_color", accent if unlocked else UiTheme.COL_TEXT_DIM)
+		compact_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		compact_content.add_child(compact_floor)
+		var compact_stars := Label.new()
+		compact_stars.text = "★".repeat(best) if unlocked else "锁"
+		compact_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		compact_stars.add_theme_font_size_override("font_size", 10)
+		compact_stars.add_theme_color_override("font_color", UiTheme.COL_GOLD if unlocked else UiTheme.COL_TEXT_DIM)
+		compact_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		compact_content.add_child(compact_stars)
+
+		var detail := PanelContainer.new()
+		detail.size = Vector2(350, 64)
+		detail.visible = false
+		row.set_meta("detail_panel", detail)
+		row.set_meta("compact_icon", compact)
 		var row_sb := UiTheme.panel_style(accent if unlocked else Color(0.35, 0.33, 0.42), Color(0.11, 0.08, 0.19, 0.98), 2)
 		row_sb.content_margin_left = 12
 		row_sb.content_margin_right = 12
@@ -3804,14 +3995,15 @@ func _show_level_select(p_world: int = 0) -> void:
 		row_sb.content_margin_bottom = 8
 		if lv == main_lv and unlocked:
 			row_sb.border_width_left = 6
-		row.add_theme_stylebox_override("panel", row_sb)
-		floors.add_child(row)
+		detail.add_theme_stylebox_override("panel", row_sb)
+		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(detail)
 		card_nodes.append(row)
 
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(h)
+		detail.add_child(h)
 
 		var lv_label := Label.new()
 		lv_label.text = "%dF" % lv
@@ -3873,26 +4065,36 @@ func _show_level_select(p_world: int = 0) -> void:
 		star_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(star_label)
 
-		if unlocked:
-			var hit := Button.new()
-			hit.flat = true
-			hit.text = ""
-			hit.set_anchors_preset(Control.PRESET_FULL_RECT)
-			hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			hit.pressed.connect(_on_level_card_pressed.bind(lv))
-			hit.mouse_entered.connect(func():
-				row.pivot_offset = Vector2(row.size.x * 0.5, row.size.y * 0.5)
-				var tw := row.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-				tw.tween_property(row, "scale", Vector2(1.02, 1.02), 0.12))
-			hit.mouse_exited.connect(func():
-				var tw := row.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				tw.tween_property(row, "scale", Vector2.ONE, 0.12))
-			row.add_child(hit)
-			if lv == main_lv:
-				focus_row = row
-				focus_btn = hit
-		else:
+		var hit := Button.new()
+		hit.flat = true
+		hit.text = ""
+		hit.position = compact.position
+		hit.size = compact.size
+		hit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hit.focus_mode = Control.FOCUS_ALL
+		hit.pressed.connect(func():
+			if unlocked:
+				_on_level_card_pressed(lv)
+			else:
+				hud.toast("通关上一层后解锁这一层")
+		)
+		hit.focus_entered.connect(func(): _expand_level_marker(row, detail, compact))
+		hit.focus_exited.connect(func():
+			if not row.get_global_rect().has_point(get_global_mouse_position()):
+				_collapse_level_marker(row, detail, compact)
+		)
+		row.mouse_entered.connect(func(): _expand_level_marker(row, detail, compact))
+		row.mouse_exited.connect(func():
+			if not hit.has_focus():
+				_collapse_level_marker(row, detail, compact)
+		)
+		row.add_child(hit)
+		if not unlocked:
 			row.modulate = Color(0.72, 0.70, 0.80, 0.85)
+		if lv == main_lv and unlocked:
+			focus_row = row
+			focus_btn = hit
 
 	vbox.add_child(HSeparator.new())
 	var back := _menu_button("返回", UiTheme.COL_CYAN, false, func(): _pop_modal(layer))
@@ -3913,6 +4115,31 @@ func _show_level_select(p_world: int = 0) -> void:
 		focus_btn.call_deferred("grab_focus")
 
 	_spawn_menu_lightning(layer)
+
+func _expand_level_marker(marker: Control, detail: Control, compact: Control) -> void:
+	if not is_instance_valid(marker) or not is_instance_valid(detail) or not is_instance_valid(compact):
+		return
+	for other in get_tree().get_nodes_in_group("level_markers"):
+		if other == marker or not is_instance_valid(other):
+			continue
+		if other.has_meta("detail_panel") and other.has_meta("compact_icon"):
+			_collapse_level_marker(other, other.get_meta("detail_panel"), other.get_meta("compact_icon"))
+	compact.visible = false
+	detail.visible = true
+	detail.pivot_offset = detail.size * 0.5
+	detail.scale = Vector2(0.82, 0.82)
+	detail.modulate.a = 0.0
+	var tw := marker.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(detail, "scale", Vector2.ONE, 0.16)
+	tw.parallel().tween_property(detail, "modulate:a", 1.0, 0.12)
+
+func _collapse_level_marker(marker: Control, detail: Control, compact: Control) -> void:
+	if not is_instance_valid(marker) or not is_instance_valid(detail) or not is_instance_valid(compact):
+		return
+	detail.visible = false
+	detail.scale = Vector2.ONE
+	detail.modulate.a = 1.0
+	compact.visible = true
 
 ## 世界层是否已解锁：第一层永远开；第二层要 5F 通关（max_cleared_level >= 6）或开发者版全开。
 func _world_unlocked(p_world: int) -> bool:

@@ -372,21 +372,27 @@ func _ready() -> void:
 	bottom_box.add_child(_effect_box)
 	bottom_box.move_child(_effect_box, 0)
 
-	# —— 底部中央：当前交互/学习提示 ——
+	# —— 底部中央：只显示附近的主要交互，不常驻操作说明 ——
 	var prompt_row := HBoxContainer.new()
 	prompt_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	prompt_row.offset_top = -64.0
+	prompt_row.offset_top = -54.0
 	prompt_row.offset_bottom = -20.0
 	prompt_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(prompt_row)
 
 	prompt_chip = PanelContainer.new()
-	prompt_chip.add_theme_stylebox_override("normal", _chip_bg())
+	prompt_chip.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	prompt_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_row.add_child(prompt_chip)
 	prompt_label = Label.new()
-	prompt_label.add_theme_font_size_override("font_size", 16)
+	prompt_label.add_theme_font_size_override("font_size", 15)
+	prompt_label.add_theme_color_override("font_color", Color(0.98, 0.96, 0.88))
+	prompt_label.add_theme_color_override("font_outline_color", Color(0.025, 0.035, 0.03, 0.95))
+	prompt_label.add_theme_constant_override("outline_size", 4)
+	prompt_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	prompt_label.add_theme_constant_override("shadow_offset_x", 2)
+	prompt_label.add_theme_constant_override("shadow_offset_y", 2)
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_chip.add_child(prompt_label)
 	prompt_chip.visible = false
@@ -765,52 +771,88 @@ func _refresh_inventory() -> void:
 	_slot_panels.clear()
 	_slot_items.clear()
 	var cap := GameState.item_capacity()
-	var head := Label.new()
-	head.text = "道具" if compact_mode else "背包"
-	head.add_theme_font_size_override("font_size", 13)
-	head.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-	head.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var head := VBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 2)
+	head.custom_minimum_size = Vector2(76, 0)
 	inventory_box.add_child(head)
+	var title := Label.new()
+	title.text = "随身道具"
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(title)
+	var capacity := Label.new()
+	capacity.text = "%d / %d 格" % [GameState.inventory.size(), cap]
+	capacity.add_theme_font_size_override("font_size", 10)
+	capacity.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+	capacity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(capacity)
+
 	for i in range(GameState.ITEM_CAPACITY):
 		var slot := PanelContainer.new()
-		slot.add_theme_stylebox_override("normal", _chip_bg())
+		slot.custom_minimum_size = Vector2(68, 66)
+		var slot_style := StyleBoxFlat.new()
+		slot_style.bg_color = Color(0.035, 0.048, 0.043, 0.34)
+		slot_style.border_color = UiTheme.COL_PANEL_BORDER if i < cap else Color(0.32, 0.34, 0.32, 0.6)
+		slot_style.set_border_width_all(2 if i < cap else 1)
+		slot_style.set_corner_radius_all(0)
+		slot_style.content_margin_left = 4
+		slot_style.content_margin_right = 4
+		slot_style.content_margin_top = 3
+		slot_style.content_margin_bottom = 3
+		slot.add_theme_stylebox_override("panel", slot_style)
 		inventory_box.add_child(slot)
 		_slot_panels.append(slot)
 		_slot_items.append("")
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		slot.add_child(row)
-		var keycap := PanelContainer.new()
-		var kb := StyleBoxFlat.new()
-		kb.bg_color = UiTheme.COL_BTN_HOVER if i < cap else Color(0.13, 0.14, 0.19)
-		kb.border_color = UiTheme.COL_PANEL_BORDER
-		kb.set_border_width_all(1)
-		kb.set_corner_radius_all(0)
-		kb.content_margin_left = 5
-		kb.content_margin_right = 5
-		kb.content_margin_top = 1
-		kb.content_margin_bottom = 1
-		keycap.add_theme_stylebox_override("normal", kb)
-		row.add_child(keycap)
-		var klbl := Label.new()
-		klbl.text = _slot_key(i)
-		klbl.add_theme_font_size_override("font_size", 12)
-		keycap.add_child(klbl)
+		var contents := VBoxContainer.new()
+		contents.add_theme_constant_override("separation", 1)
+		slot.add_child(contents)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 2)
+		contents.add_child(top)
+		var key_lbl := Label.new()
+		key_lbl.text = _slot_key(i) if i < cap else "·"
+		key_lbl.add_theme_font_size_override("font_size", 10)
+		key_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if i < cap else UiTheme.COL_TEXT_DIM)
+		top.add_child(key_lbl)
+		var count_lbl := Label.new()
+		count_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count_lbl.add_theme_font_size_override("font_size", 10)
+		count_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+		top.add_child(count_lbl)
+
+		var icon_center := CenterContainer.new()
+		icon_center.custom_minimum_size = Vector2(0, 26)
+		icon_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		contents.add_child(icon_center)
+
+		var name_lbl := Label.new()
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
+		name_lbl.text = "空"
+		name_lbl.clip_text = true
+		contents.add_child(name_lbl)
+
 		if i >= cap:
 			var lock_tex := UiIcons.lock()
 			if lock_tex != null:
 				var lock_rect := TextureRect.new()
-				lock_rect.custom_minimum_size = Vector2(14, 14)
+				lock_rect.custom_minimum_size = Vector2(21, 21)
 				lock_rect.texture = lock_tex
 				lock_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				lock_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				lock_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				row.add_child(lock_rect)
+				icon_center.add_child(lock_rect)
 			else:
 				var lock_lbl := Label.new()
-				lock_lbl.text = "🔒"
-				lock_lbl.add_theme_font_size_override("font_size", 12)
-				row.add_child(lock_lbl)
+				lock_lbl.text = "锁"
+				lock_lbl.add_theme_font_size_override("font_size", 14)
+				icon_center.add_child(lock_lbl)
+			name_lbl.text = "未解锁"
+			name_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 			_ignore_mouse_recursive(slot)
 			bind_tooltip(slot, func() -> String: return "未解锁\n升级背包容量后可用")
 			continue
@@ -818,34 +860,36 @@ func _refresh_inventory() -> void:
 			var item_id: String = GameState.inventory_item_id(i)
 			_slot_items[i] = item_id
 			var def: Dictionary = GameState.get_item_def(item_id)
+			var item_name := String(def.get("name", item_id))
 			var icon := UiIcons.item(item_id)
 			if icon != null:
 				var tex_rect := TextureRect.new()
-				tex_rect.custom_minimum_size = Vector2(16, 16)
+				tex_rect.custom_minimum_size = Vector2(23, 23)
 				tex_rect.texture = icon
 				tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 				tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				row.add_child(tex_rect)
+				icon_center.add_child(tex_rect)
 			else:
 				var swatch := ColorRect.new()
-				swatch.custom_minimum_size = Vector2(16, 16)
+				swatch.custom_minimum_size = Vector2(21, 21)
 				swatch.color = def.get("color", Color.GRAY)
-				row.add_child(swatch)
-			var name_lbl := Label.new()
-			name_lbl.text = String(def.get("name", item_id))
-			name_lbl.add_theme_font_size_override("font_size", 13)
-			if GameState.item_rarity(item_id) != "common":
-				name_lbl.add_theme_color_override("font_color", GameState.rarity_def(GameState.item_rarity(item_id))["color"])
-			if not compact_mode:
-				row.add_child(name_lbl)
+				icon_center.add_child(swatch)
+			name_lbl.text = item_name
+			var rarity := GameState.item_rarity(item_id)
+			var rarity_color: Color = GameState.rarity_def(rarity).get("color", UiTheme.COL_TEXT)
+			name_lbl.add_theme_color_override("font_color", rarity_color)
+			if rarity != "common":
+				slot_style.border_color = rarity_color
+			var count := GameState.inventory_item_count(i)
+			count_lbl.text = "×%d" % count if count > 1 else ""
 		else:
-			var empty_lbl := Label.new()
-			empty_lbl.text = "空"
-			empty_lbl.add_theme_font_size_override("font_size", 13)
-			empty_lbl.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
-			row.add_child(empty_lbl)
+			var empty_mark := Label.new()
+			empty_mark.text = "+"
+			empty_mark.add_theme_font_size_override("font_size", 20)
+			empty_mark.add_theme_color_override("font_color", Color(UiTheme.COL_TEXT_DIM, 0.55))
+			icon_center.add_child(empty_mark)
 
 		# C5：悬停 0.4 秒后显示名称/描述；空格和未解锁格也给一句说明
 		_ignore_mouse_recursive(slot)
@@ -931,8 +975,16 @@ func _slot_key(i: int) -> String:
 	return "?"
 
 func set_prompt(text: String) -> void:
+	if prompt_label == null or prompt_chip == null:
+		return
+	if prompt_label.text == text and prompt_chip.visible == (not text.is_empty()):
+		return
 	prompt_label.text = text
-	prompt_chip.visible = text != ""
+	prompt_chip.visible = not text.is_empty()
+	if prompt_chip.visible:
+		prompt_chip.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(prompt_chip, "modulate:a", 1.0, 0.12)
 
 func toast(text: String) -> void:
 	if text.is_empty():
@@ -958,24 +1010,26 @@ func _pump_toasts() -> void:
 func _spawn_toast(text: String) -> void:
 	if _toast_box == null or not is_instance_valid(_toast_box):
 		return
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("normal", _chip_bg())
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	chip.set_meta("text", text)
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 14)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(lbl)
-	chip.modulate.a = 0.0
-	_toast_box.add_child(chip)
-	_toast_live.append(chip)
+	var notice := Label.new()
+	notice.text = text
+	notice.add_theme_font_size_override("font_size", 13)
+	notice.add_theme_color_override("font_color", Color(0.96, 0.94, 0.86))
+	notice.add_theme_color_override("font_outline_color", Color(0.025, 0.035, 0.03, 0.96))
+	notice.add_theme_constant_override("outline_size", 4)
+	notice.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	notice.add_theme_constant_override("shadow_offset_x", 2)
+	notice.add_theme_constant_override("shadow_offset_y", 2)
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	notice.set_meta("text", text)
+	notice.modulate.a = 0.0
+	_toast_box.add_child(notice)
+	_toast_live.append(notice)
 	var tin := create_tween()
-	tin.tween_property(chip, "modulate:a", 1.0, 0.16)
+	tin.tween_property(notice, "modulate:a", 1.0, 0.16)
 	# ignore_time_scale：顿帧/慢放时通知也照常计时
 	get_tree().create_timer(TOAST_LIFE, true, false, true).timeout.connect(
-		func() -> void: _expire_toast(chip))
+		func() -> void: _expire_toast(notice))
 
 
 func _expire_toast(chip: Control) -> void:

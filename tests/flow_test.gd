@@ -916,6 +916,10 @@ func _ready() -> void:
 			bag_labels.append((label as Label).text)
 	_check(bag_labels.has("随身背包") and bag_labels.any(func(t: String): return t.contains("常驻装备")),
 		"inventory: modal shows item bag and permanent equipment", failures)
+	_check(bag_labels.any(func(t: String): return t.contains("槽位 1　·　R"))
+		and bag_labels.any(func(t: String): return t.contains("槽位 2　·　T"))
+		and bag_labels.has("升级背包容量\n解锁此槽位"),
+		"inventory: item slots show hotkeys and locked capacity", failures)
 	if bag_l != null:
 		inst._pop_modal(bag_l)
 	inst._show_shop()
@@ -1138,7 +1142,7 @@ func _ready() -> void:
 			_check(SaveManager.has_save(), "pause: auto-saved before returning", failures)
 			_check(not get_tree().paused, "pause: unpaused after returning", failures)
 
-	# 章节地图：纵向楼层行能构建（3F 为例）
+	# 章节地图：楼层小图标沿教学楼螺旋路线构建，悬停/焦点可展开详细卡。
 	inst._show_level_select(1)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1146,7 +1150,30 @@ func _ready() -> void:
 	for m in get_tree().get_nodes_in_group("ui_modal"):
 		for l in m.find_children("*", "Label", true, false):
 			floor_labels.append((l as Label).text)
-	_check(floor_labels.has("3F"), "chapter map: vertical floor rows built (%s)" % str(floor_labels.slice(0, 8)), failures)
+	_check(floor_labels.has("3F"), "chapter map: floor icon labels built (%s)" % str(floor_labels.slice(0, 8)), failures)
+	var level_markers := get_tree().get_nodes_in_group("level_markers")
+	_check(level_markers.size() == 5, "chapter map: five floor markers attached to spiral route (%d)" % level_markers.size(), failures)
+	var markers_inside_school := true
+	for marker_node in level_markers:
+		var marker: Control = marker_node
+		var compact: Control = marker.get_meta("compact_icon")
+		var icon_center_x := marker.position.x + compact.position.x + compact.size.x * 0.5
+		markers_inside_school = markers_inside_school and icon_center_x >= 258.0 and icon_center_x <= 413.0
+	_check(markers_inside_school, "chapter map: all compact floor icons sit inside school facade", failures)
+	if not level_markers.is_empty():
+		var marker: Control = level_markers[0]
+		var detail: Control = marker.get_meta("detail_panel")
+		var compact: Control = marker.get_meta("compact_icon")
+		_check(not detail.visible and compact.visible, "chapter map: marker starts compact", failures)
+		inst._expand_level_marker(marker, detail, compact)
+		_check(detail.visible and not compact.visible, "chapter map: hover/focus expands floor detail", failures)
+		var only_one_expanded := true
+		for other in level_markers:
+			if other != marker:
+				only_one_expanded = only_one_expanded and not other.get_meta("detail_panel").visible
+		_check(only_one_expanded, "chapter map: only one floor detail expands at a time", failures)
+		inst._collapse_level_marker(marker, detail, compact)
+		_check(not detail.visible and compact.visible, "chapter map: marker collapses after pointer leaves", failures)
 	inst._close_all_modals()
 
 	if failures.is_empty():
