@@ -1,10 +1,10 @@
 # HANDOFF（双工具交接状态）
 
-- 更新时间：2026-12-11
-- 最后操作：opencode（冲刺距离/充能微调与暗部门框辨识）
+- 更新时间：2026-12-22
+- 最后操作：opencode（章节地图楼层标记、HUD 减遮挡与背包重做）
 - 分支：main
-- 本轮功能提交：`a5147d3`（冲刺距离/充能微调与暗部门框辨识）
-- 已推送 origin/main：`a5147d3`
+- 本轮功能提交：`6053ccb`（优化交互提示并重做背包界面；包含章节地图楼层布局）
+- 已推送 origin/main：`6053ccb`
 - 工作区：`tests/shot_*.png` / `_shot_*.png` 已重拍但故意不提交；`_blob_probe` / `_mon_demo` 属于另一窗口，**不要误提交**；`tests/shot_dungeon_*.png.import` / `shot_level_select_w1|w2.png.import` / `art_hell_monsters.png.import` 是之前漏掉的导入描述文件，归各自作者；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
@@ -44,6 +44,11 @@
 
 ## 本轮已完成
 
+- **章节地图与 HUD / 背包 UI（2026-12-22，opencode，`6053ccb`）**：
+  - 章节楼层小图标已移入教学楼立面，对齐楼层梁；螺旋路线留在建筑外侧，悬停/键盘焦点展开单个详情卡。
+  - 移除无目标时常驻的底部按键长提示；门/课桌/学习状态才显示主要交互，提示和重要通知均改为无实体底色的描边文字；普通进入房间、开局和拾取不再堆通知。
+  - 快捷栏改为带图标、数量、快捷键和锁定态的槽卡；完整背包页改成三列物品卡，保留使用、排序和常驻装备。
+  - 四套测试通过：`flow_test` / `_stalkerprobe` / `student_test`（`BAD_FRAMES=0`）/ `tutorial_test`；HUD、背包与地图单独预览目视检查。没有运行会覆盖既有截图的批量流程。
 - **第二层音频：补规格 4.1~4.4 余项事件音 + 空虚心跳层（2026-12-08，opencode，`e919f60`）**：
   - 9 个素材（全 Freesound CC0，只做切片 / 叠轨 / 变速）：`dungeon/gaze_start`（0.6s 高频耳鸣）、`dungeon/alert_gasp`（0.9s 吸气 + 金属）、`pyramid/lock_on`（1.2s 低频冲击 + 刀声）、`pyramid/slash`（0.7s 风切 + 闷撞）、`dungeon/hit_dull`（0.6s 闷响 + 耳鸣）、`pickup/shard`（0.9s 玻璃 + 耳语）、`dungeon/heartbeat_fast`（0.73s 循环，1.35× 提速）、`ui/quiz_tick`（0.08s）、`ui/quiz_timeout`（1.2s 三声滴答 + 电流尾）；授权表 +9 行。
   - `audio_manager.gd`：`PICKUP_PATHS` 增 `shard`；`play_gaze_start / alert_gasp / lock_on / slash(pos) / hit_dull / quiz_tick / quiz_timeout`；新增 `_heartbeat` 层与 `_update_heartbeat()`（**第二层 + 空虚 <20 + 非安全屋**才响，音量 −18→−8dB、音高 1.0→1.3 随空虚下降递进，安全屋 / 回复后自动停）。
@@ -359,6 +364,10 @@
 ## 下一步
 
 <!-- NEXT_STEPS_START -->
+**本轮交付**：章节地图五层图标均在教学楼立面；提示只在有交互时出现且无深色底；快捷栏与完整背包完成像素槽卡重排。提交 `6053ccb` 已推送；四套测试通过。截图及其他工作区探针保持未提交，未覆盖或清理。
+
+**下一步**：试玩确认 HUD/背包在不同分辨率下无遮挡；继续既有第三层 P1b 美术轮或按用户新需求调整。
+
 **本轮交付**：普通冲刺 0.15s（速度 620，约 93px），长于徽章无敌突进 0.12s（约 74px）；基础能量恢复 5.5 秒/格，徽章 0.5 倍倍率继续叠加。房间墙沿与门扇/门轴提示增强，保持现有灯光和迷雾效果。四套测试通过，截图已目视检查。
 
 **近期功能**：疾行徽章已上架星星商店，售价 8★、限购一次，购买后自动佩戴并存档；不进入消耗品背包/掉落。
