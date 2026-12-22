@@ -998,11 +998,27 @@ func _ready() -> void:
 		_check(shop_l.layer > menu_l.layer, "modal: shop above opener (%d > %d)" % [shop_l.layer, menu_l.layer], failures)
 		_check(shop_l.layer <= 43, "modal: shop stays below fade layer (%d <= 43)" % shop_l.layer, failures)
 		_check(shop_l.layer == 41, "modal: shop uses stack depth (%d)" % shop_l.layer, failures)
-		var shop_labels: Array[String] = []
-		for label in shop_l.find_children("*", "Label", true, false):
-			shop_labels.append((label as Label).text)
-		_check(shop_labels.any(func(t: String): return t.contains("疾行徽章")),
-			"shop: permanent sprint equipment is listed", failures)
+		var shop_item_ids: Array[String] = []
+		var shop_tooltip: Control
+		var first_shop_cell: Button
+		for node in shop_l.find_children("*", "Control", true, false):
+			var control := node as Control
+			if control.has_meta("shop_tooltip"):
+				shop_tooltip = control
+		for button in shop_l.find_children("*", "Button", true, false):
+			var cell := button as Button
+			if cell.has_meta("shop_cell"):
+				shop_item_ids.append(String(cell.get_meta("shop_item_id")))
+				if first_shop_cell == null:
+					first_shop_cell = cell
+		_check(shop_item_ids.size() == GameState.UPGRADE_DEFS.size() + GameState.EQUIPMENT_DEFS.size()
+			and shop_item_ids.has("dash_overdrive"),
+			"shop: compact cells include upgrades and permanent equipment (%s)" % str(shop_item_ids), failures)
+		if shop_tooltip != null and first_shop_cell != null:
+			first_shop_cell.mouse_entered.emit()
+			_check(shop_tooltip.visible, "shop: hovering a small cell opens item details", failures)
+			first_shop_cell.mouse_exited.emit()
+			_check(not shop_tooltip.visible, "shop: leaving a small cell hides item details", failures)
 	inst._show_shop()
 	await get_tree().process_frame
 	_check(inst.modal_stack.size() == 2, "modal: shop does not duplicate (%d)" % inst.modal_stack.size(), failures)
