@@ -3511,21 +3511,57 @@ func _show_inventory() -> void:
 	var warehouse_rule := HSeparator.new()
 	warehouse_box.add_child(warehouse_rule)
 	var equipment_grid := GridContainer.new()
-	equipment_grid.columns = 3
-	equipment_grid.add_theme_constant_override("h_separation", 9)
-	equipment_grid.add_theme_constant_override("v_separation", 9)
+	equipment_grid.columns = 6
+	equipment_grid.add_theme_constant_override("h_separation", 7)
+	equipment_grid.add_theme_constant_override("v_separation", 7)
 	warehouse_box.add_child(equipment_grid)
+	var warehouse_tooltip := PanelContainer.new()
+	warehouse_tooltip.set_meta("loadout_tooltip", true)
+	warehouse_tooltip.visible = false
+	warehouse_tooltip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	warehouse_tooltip.z_index = 200
+	warehouse_tooltip.add_theme_stylebox_override("panel",
+		UiTheme.panel_style(UiTheme.COL_GOLD, Color(0.035, 0.05, 0.045, 0.98), 2))
+	var warehouse_tooltip_label := Label.new()
+	warehouse_tooltip_label.custom_minimum_size = Vector2(210, 0)
+	warehouse_tooltip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	warehouse_tooltip_label.add_theme_font_size_override("font_size", 12)
+	warehouse_tooltip_label.add_theme_color_override("font_color", UiTheme.COL_TEXT)
+	warehouse_tooltip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	warehouse_tooltip.add_child(warehouse_tooltip_label)
+	var show_warehouse_tooltip := func(target: Control, tip_text: String) -> void:
+		warehouse_tooltip_label.text = tip_text
+		warehouse_tooltip.visible = true
+		warehouse_tooltip.reset_size()
+		var viewport_size := get_viewport().get_visible_rect().size
+		var target_rect := target.get_global_rect()
+		var tip_pos := target_rect.position + Vector2(target_rect.size.x + 8.0, 0.0)
+		if tip_pos.x + warehouse_tooltip.size.x > viewport_size.x - 8.0:
+			tip_pos.x = target_rect.position.x - warehouse_tooltip.size.x - 8.0
+		tip_pos.x = clampf(tip_pos.x, 8.0, maxf(8.0, viewport_size.x - warehouse_tooltip.size.x - 8.0))
+		tip_pos.y = clampf(tip_pos.y, 8.0, maxf(8.0, viewport_size.y - warehouse_tooltip.size.y - 8.0))
+		warehouse_tooltip.position = tip_pos
 	for equipment_key in GameState.EQUIPMENT_DEFS:
 		var equipment_id := String(equipment_key)
 		var equipment: Dictionary = GameState.EQUIPMENT_DEFS[equipment_id]
 		var owns := GameState.owns_equipment(equipment_id)
 		var is_selected := GameState.equipped_equipment == equipment_id
 		var equipment_card := Button.new()
-		equipment_card.custom_minimum_size = Vector2(176, 220)
+		equipment_card.custom_minimum_size = Vector2(66, 66)
 		equipment_card.focus_mode = Control.FOCUS_ALL
 		equipment_card.text = ""
 		equipment_card.set_meta("loadout_warehouse_card", true)
 		equipment_card.set_meta("equipment_id", equipment_id)
+		equipment_card.set_meta("loadout_tip", "%s\n%s\n%s" % [
+			String(equipment.get("name", equipment_id)) if owns else "未解锁装备",
+			String(equipment.get("desc", "")) if owns else "在星星商店兑换后可携带",
+			"已装入本局背包" if is_selected else ("点击装入背包" if owns else "需要 %d★" % int(equipment.get("cost", 0)))])
+		equipment_card.mouse_entered.connect(func():
+			show_warehouse_tooltip.call(equipment_card, String(equipment_card.get_meta("loadout_tip"))))
+		equipment_card.mouse_exited.connect(func(): warehouse_tooltip.visible = false)
+		equipment_card.focus_entered.connect(func():
+			show_warehouse_tooltip.call(equipment_card, String(equipment_card.get_meta("loadout_tip"))))
+		equipment_card.focus_exited.connect(func(): warehouse_tooltip.visible = false)
 		var card_style := StyleBoxFlat.new()
 		card_style.bg_color = Color(0.09, 0.12, 0.11, 0.96) if owns else Color(0.035, 0.045, 0.045, 0.96)
 		card_style.border_color = UiTheme.COL_GOLD if is_selected else (UiTheme.COL_CYAN if owns else Color(0.27, 0.29, 0.29))
@@ -3534,49 +3570,26 @@ func _show_inventory() -> void:
 		equipment_card.add_theme_stylebox_override("normal", card_style)
 		equipment_card.add_theme_stylebox_override("hover", card_style)
 		equipment_card.add_theme_stylebox_override("pressed", card_style)
-		var card_content := VBoxContainer.new()
-		card_content.set_anchors_preset(Control.PRESET_FULL_RECT)
-		card_content.add_theme_constant_override("separation", 5)
-		card_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		equipment_card.add_child(card_content)
 		var emblem := CenterContainer.new()
-		emblem.custom_minimum_size = Vector2(0, 88)
-		card_content.add_child(emblem)
+		emblem.set_anchors_preset(Control.PRESET_FULL_RECT)
+		emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		equipment_card.add_child(emblem)
 		var emblem_disc := PanelContainer.new()
-		emblem_disc.custom_minimum_size = Vector2(68, 68)
+		emblem_disc.custom_minimum_size = Vector2(40, 40)
 		var disc_style := StyleBoxFlat.new()
 		disc_style.bg_color = Color(0.30, 0.22, 0.08, 1.0) if owns else Color(0.12, 0.13, 0.13, 1.0)
 		disc_style.border_color = UiTheme.COL_GOLD if owns else Color(0.31, 0.33, 0.33)
-		disc_style.set_border_width_all(3)
-		disc_style.set_corner_radius_all(34)
+		disc_style.set_border_width_all(2)
+		disc_style.set_corner_radius_all(20)
 		emblem_disc.add_theme_stylebox_override("panel", disc_style)
 		emblem.add_child(emblem_disc)
 		var emblem_mark := Label.new()
 		emblem_mark.text = "★" if owns else "?"
 		emblem_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		emblem_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		emblem_mark.add_theme_font_size_override("font_size", 32)
+		emblem_mark.add_theme_font_size_override("font_size", 21)
 		emblem_mark.add_theme_color_override("font_color", UiTheme.COL_GOLD if owns else Color(0.30, 0.32, 0.32))
 		emblem_disc.add_child(emblem_mark)
-		var equipment_name := Label.new()
-		equipment_name.text = String(equipment.get("name", equipment_id)) if owns else "？？？"
-		equipment_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		equipment_name.add_theme_font_size_override("font_size", 14)
-		equipment_name.add_theme_color_override("font_color", UiTheme.COL_TEXT if owns else Color(0.36, 0.38, 0.38))
-		card_content.add_child(equipment_name)
-		var equipment_desc := Label.new()
-		equipment_desc.text = String(equipment.get("desc", "")) if owns else "未解锁装备\n在星星商店兑换"
-		equipment_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		equipment_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		equipment_desc.add_theme_font_size_override("font_size", 11)
-		equipment_desc.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM if owns else Color(0.32, 0.34, 0.34))
-		card_content.add_child(equipment_desc)
-		var card_status := Label.new()
-		card_status.text = "已装入" if is_selected else ("点击携带" if owns else "锁定 · %d★" % int(equipment.get("cost", 0)))
-		card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card_status.add_theme_font_size_override("font_size", 11)
-		card_status.add_theme_color_override("font_color", UiTheme.COL_GOLD if is_selected else (UiTheme.COL_CYAN if owns else Color(0.38, 0.40, 0.40)))
-		card_content.add_child(card_status)
 		equipment_card.pressed.connect(func():
 			if owns:
 				GameState.equip_equipment("" if is_selected else equipment_id)
@@ -3589,7 +3602,13 @@ func _show_inventory() -> void:
 		equipment_grid.add_child(equipment_card)
 	for _i in 2:
 		var shadow_card := PanelContainer.new()
-		shadow_card.custom_minimum_size = Vector2(176, 220)
+		shadow_card.custom_minimum_size = Vector2(66, 66)
+		shadow_card.set_meta("loadout_tip", "未解锁装备\n后续可在仓库中查看详情")
+		shadow_card.set_meta("loadout_locked_shadow", true)
+		shadow_card.mouse_filter = Control.MOUSE_FILTER_STOP
+		shadow_card.mouse_entered.connect(func():
+			show_warehouse_tooltip.call(shadow_card, String(shadow_card.get_meta("loadout_tip"))))
+		shadow_card.mouse_exited.connect(func(): warehouse_tooltip.visible = false)
 		var shadow_style := StyleBoxFlat.new()
 		shadow_style.bg_color = Color(0.035, 0.045, 0.045, 0.96)
 		shadow_style.border_color = Color(0.24, 0.27, 0.27)
@@ -3597,40 +3616,26 @@ func _show_inventory() -> void:
 		shadow_style.set_corner_radius_all(0)
 		shadow_card.add_theme_stylebox_override("panel", shadow_style)
 		equipment_grid.add_child(shadow_card)
-		var shadow_content := VBoxContainer.new()
-		shadow_content.alignment = BoxContainer.ALIGNMENT_CENTER
-		shadow_content.add_theme_constant_override("separation", 7)
+		var shadow_content := CenterContainer.new()
+		shadow_content.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shadow_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		shadow_card.add_child(shadow_content)
-		var shadow_icon := CenterContainer.new()
-		shadow_icon.custom_minimum_size = Vector2(0, 88)
-		shadow_content.add_child(shadow_icon)
 		var shadow_mark := Label.new()
 		shadow_mark.text = "◆"
-		shadow_mark.add_theme_font_size_override("font_size", 48)
+		shadow_mark.add_theme_font_size_override("font_size", 29)
 		shadow_mark.add_theme_color_override("font_color", Color(0.20, 0.23, 0.23, 0.72))
-		shadow_icon.add_child(shadow_mark)
-		var shadow_name := Label.new()
-		shadow_name.text = "？？？"
-		shadow_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shadow_name.add_theme_font_size_override("font_size", 14)
-		shadow_name.add_theme_color_override("font_color", Color(0.34, 0.36, 0.36))
-		shadow_content.add_child(shadow_name)
-		var shadow_hint := Label.new()
-		shadow_hint.text = "未解锁"
-		shadow_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shadow_hint.add_theme_font_size_override("font_size", 11)
-		shadow_hint.add_theme_color_override("font_color", Color(0.30, 0.32, 0.32))
-		shadow_content.add_child(shadow_hint)
+		shadow_content.add_child(shadow_mark)
 	var empty_warehouse := Control.new()
 	empty_warehouse.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	warehouse_box.add_child(empty_warehouse)
 	var warehouse_footer := Label.new()
-	warehouse_footer.text = "消耗道具仍在关卡内拾取；仓库只管理常驻装备"
+	warehouse_footer.text = "消耗道具仍在关卡内拾取；悬停装备格查看详情"
 	warehouse_footer.add_theme_font_size_override("font_size", 11)
 	warehouse_footer.add_theme_color_override("font_color", UiTheme.COL_TEXT_DIM)
 	warehouse_box.add_child(warehouse_footer)
 
 	root.add_child(_menu_button("关闭", UiTheme.COL_CYAN, false, func(): _pop_modal(layer)))
+	layer.add_child(warehouse_tooltip)
 
 func _show_menu() -> void:
 	# 主菜单展示最近档案；读取仅用于刷新界面，不改变存档。

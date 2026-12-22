@@ -917,9 +917,37 @@ func _ready() -> void:
 	_check(bag_labels.has("战 前 配 装") and bag_labels.has("随身背包")
 		and bag_labels.has("装备仓库"),
 		"loadout: modal separates equipped backpack from equipment warehouse", failures)
-	_check(bag_labels.has("？？？") and bag_labels.has("未解锁")
+	var warehouse_tooltips: Array[String] = []
+	var locked_shadow_count := 0
+	if bag_l != null:
+		for node in bag_l.find_children("*", "Control", true, false):
+			var control := node as Control
+			if control.has_meta("loadout_warehouse_card"):
+				warehouse_tooltips.append(String(control.get_meta("loadout_tip")))
+			if control.has_meta("loadout_locked_shadow"):
+				locked_shadow_count += 1
+	_check(warehouse_tooltips.size() == 1 and warehouse_tooltips[0].contains("疾行徽章")
+		and locked_shadow_count == 2
 		and not bag_labels.has("咖啡") and not bag_labels.has("面包"),
-		"loadout: locked equipment silhouettes shown, run consumables hidden", failures)
+		"loadout: compact warehouse cells keep details in hover tips; run consumables hidden", failures)
+	if bag_l != null:
+		var warehouse_button: Button
+		var tooltip_panel: Control
+		for node in bag_l.find_children("*", "Control", true, false):
+			var control := node as Control
+			if control.has_meta("loadout_tooltip"):
+				tooltip_panel = control
+		for button in bag_l.find_children("*", "Button", true, false):
+			if (button as Button).has_meta("loadout_warehouse_card"):
+				warehouse_button = button as Button
+				break
+		if warehouse_button != null and tooltip_panel != null:
+			warehouse_button.mouse_entered.emit()
+			_check(tooltip_panel.visible,
+				"loadout: hovering a warehouse cell opens the detail tooltip", failures)
+			warehouse_button.mouse_exited.emit()
+			_check(not tooltip_panel.visible,
+				"loadout: leaving a warehouse cell hides the detail tooltip", failures)
 	var loadout_buttons: Array[String] = []
 	if bag_l != null:
 		for button in bag_l.find_children("*", "Button", true, false):
