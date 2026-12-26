@@ -4296,10 +4296,12 @@ func _show_level_select(p_world: int = 0) -> void:
 		hit.flat = true
 		hit.text = ""
 		hit.position = compact.position
-		hit.size = compact.size
+		hit.custom_minimum_size = Vector2(compact.size.x, compact.get_combined_minimum_size().y)
+		hit.size = hit.custom_minimum_size
 		hit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		hit.focus_mode = Control.FOCUS_ALL
+		row.set_meta("hit_button", hit)
 		hit.pressed.connect(func():
 			if unlocked:
 				_on_level_card_pressed(lv)
@@ -4308,11 +4310,11 @@ func _show_level_select(p_world: int = 0) -> void:
 		)
 		hit.focus_entered.connect(func(): _expand_level_marker(row, detail, compact))
 		hit.focus_exited.connect(func():
-			if not row.get_global_rect().has_point(get_global_mouse_position()):
+			if not hit.get_global_rect().has_point(get_global_mouse_position()):
 				_collapse_level_marker(row, detail, compact)
 		)
-		row.mouse_entered.connect(func(): _expand_level_marker(row, detail, compact))
-		row.mouse_exited.connect(func():
+		hit.mouse_entered.connect(func(): _expand_level_marker(row, detail, compact))
+		hit.mouse_exited.connect(func():
 			if not hit.has_focus():
 				_collapse_level_marker(row, detail, compact)
 		)

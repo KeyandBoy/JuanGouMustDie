@@ -1243,22 +1243,26 @@ func _ready() -> void:
 	for marker_node in level_markers:
 		var marker: Control = marker_node
 		var compact: Control = marker.get_meta("compact_icon")
+		var hit: Control = marker.get_meta("hit_button")
 		var icon_center_x := marker.position.x + compact.position.x + compact.size.x * 0.5
 		markers_inside_school = markers_inside_school and icon_center_x >= 258.0 and icon_center_x <= 413.0
-	_check(markers_inside_school, "chapter map: all compact floor icons sit inside school facade", failures)
+		markers_inside_school = markers_inside_school and hit.get_global_rect().is_equal_approx(compact.get_global_rect())
+	_check(markers_inside_school,
+		"chapter map: floor hitboxes match compact icon bounds inside school facade", failures)
 	if not level_markers.is_empty():
 		var marker: Control = level_markers[0]
 		var detail: Control = marker.get_meta("detail_panel")
 		var compact: Control = marker.get_meta("compact_icon")
+		var hit: Button = marker.get_meta("hit_button")
 		_check(not detail.visible and compact.visible, "chapter map: marker starts compact", failures)
-		inst._expand_level_marker(marker, detail, compact)
+		hit.mouse_entered.emit()
 		_check(detail.visible and not compact.visible, "chapter map: hover/focus expands floor detail", failures)
 		var only_one_expanded := true
 		for other in level_markers:
 			if other != marker:
 				only_one_expanded = only_one_expanded and not other.get_meta("detail_panel").visible
 		_check(only_one_expanded, "chapter map: only one floor detail expands at a time", failures)
-		inst._collapse_level_marker(marker, detail, compact)
+		hit.mouse_exited.emit()
 		_check(not detail.visible and compact.visible, "chapter map: marker collapses after pointer leaves", failures)
 	inst._close_all_modals()
 
