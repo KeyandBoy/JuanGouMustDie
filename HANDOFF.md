@@ -4,7 +4,7 @@
 - 最后操作：opencode（拆分并接入新版暴君模型）
 - 分支：feat/tyrant-gpt-model
 - 本轮功能提交：`e2c2dcf`（新版暴君模型接入）
-- 已推送 origin：待推送 `feat/tyrant-gpt-model`；基线 `origin/main`：`35d6e0e`
+- 已推送 origin/feat/tyrant-gpt-model：`cf043af`（更新交接记录）；基线 `origin/main`：`35d6e0e`
 - 工作区：新版暴君拆分资源位于 `art/sprites/tyrant/gpt_v2/`，原始源图在 `gpt模型图/暴君/`；地砖图集与 CG 更新已在主线前序提交。其他窗口的截图、探针和需求文件未纳入本分支，避免混提。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
