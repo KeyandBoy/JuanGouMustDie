@@ -1164,6 +1164,16 @@ func _ready() -> void:
 		ty_probe.setup(null, null, 5)
 		_check(is_equal_approx(ty_probe.speed, 189.6), "tyrant: level 5 speed is 80%% (%.1f)" % ty_probe.speed, failures)
 		_check(is_equal_approx(float(ty_probe.ATTACK_RECOVER), 3.0), "tyrant: attack recovery +1s", failures)
+		var tyrant_walk_ok: bool = int(ty_probe.WALK_FRAMES) == 4 and ty_probe.WALK_PATHS.size() == 4
+		for path in ty_probe.WALK_PATHS:
+			var walk_strip: Texture2D = load(path)
+			tyrant_walk_ok = tyrant_walk_ok and walk_strip != null and walk_strip.get_width() == 256 and walk_strip.get_height() == 64
+		_check(tyrant_walk_ok, "tyrant: new four-direction walk strips load as 4x64px frames", failures)
+		var tyrant_attack_ok: bool = int(ty_probe.ATTACK_FRAMES) == 3 and ty_probe.ATTACK_PATHS.size() == 4
+		for path in ty_probe.ATTACK_PATHS:
+			var attack_strip: Texture2D = load(path)
+			tyrant_attack_ok = tyrant_attack_ok and attack_strip != null and attack_strip.get_width() == 192 and attack_strip.get_height() == 64
+		_check(tyrant_attack_ok, "tyrant: directional 3-frame attack strips load", failures)
 		ty_probe.free()
 	else:
 		_check(false, "tyrant: script loads", failures)

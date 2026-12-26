@@ -20,25 +20,31 @@ var player: Node2D
 const CHASE_SPEED_MULT := 0.8
 const ATTACK_RECOVER := 3.0
 
-# 像素走路条带（原 AI 恐怖立绘，4 方向 x 8 帧，64x64 单元）
+# 新版像素走路条带（4 方向 x 4 帧，64x64 单元）
 const WALK_PATHS := [
-	"res://art/sprites/tyrant/walk_front.png",
-	"res://art/sprites/tyrant/walk_back.png",
-	"res://art/sprites/tyrant/walk_left.png",
-	"res://art/sprites/tyrant/walk_right.png",
+	"res://art/sprites/tyrant/gpt_v2/walk_front.png",
+	"res://art/sprites/tyrant/gpt_v2/walk_back.png",
+	"res://art/sprites/tyrant/gpt_v2/walk_left.png",
+	"res://art/sprites/tyrant/gpt_v2/walk_right.png",
 ]
-const WALK_FRAMES := 8
-# 非匀速步态：触地帧（0/4）停久一点，抬脚/过腿帧快一点，走出重量感
-const WALK_FRAME_TIME := [0.16, 0.08, 0.10, 0.10, 0.16, 0.08, 0.10, 0.10]
-# 站立/待机：由 tools/tyrant_multiview.py 从走路第 1 帧生成 4 方向 2 帧呼吸
+const WALK_FRAMES := 4
+const WALK_FRAME_TIME := [0.18, 0.10, 0.10, 0.18]
+# 待机条带由新版行走图的首帧铺成两帧，统一角色外观。
 const IDLE_PATHS := [
-	"res://art/sprites/tyrant/idle_front.png",
-	"res://art/sprites/tyrant/idle_back.png",
-	"res://art/sprites/tyrant/idle_left.png",
-	"res://art/sprites/tyrant/idle_right.png",
+	"res://art/sprites/tyrant/gpt_v2/idle_front.png",
+	"res://art/sprites/tyrant/gpt_v2/idle_back.png",
+	"res://art/sprites/tyrant/gpt_v2/idle_left.png",
+	"res://art/sprites/tyrant/gpt_v2/idle_right.png",
 ]
 const IDLE_FRAMES := 2
 const IDLE_FPS := 2.4
+const ATTACK_PATHS := [
+	"res://art/sprites/tyrant/gpt_v2/attack_front.png",
+	"res://art/sprites/tyrant/gpt_v2/attack_back.png",
+	"res://art/sprites/tyrant/gpt_v2/attack_left.png",
+	"res://art/sprites/tyrant/gpt_v2/attack_right.png",
+]
+const ATTACK_FRAMES := 3
 # 暴君在屏幕上的目标高度（比主角的 42px 高，保持压迫感）
 const TARGET_SCREEN_H := 54.0
 
@@ -53,6 +59,8 @@ var tex_break: Texture2D
 var tex_stun: Texture2D
 var action_tex: Texture2D = null
 var action_timer := 0.0
+var action_duration := 0.0
+var action_frames := 1
 var use_generated := false
 var speed := 222.0
 var base_speed := 222.0
@@ -86,6 +94,7 @@ var smoke_script := preload("res://scripts/smoke_aura.gd")
 var _sprite_base := Color(0.14, 0.05, 0.06, 1.0)
 var walk_tex: Array[Texture2D] = []
 var idle_tex: Array[Texture2D] = []
+var attack_tex: Array[Texture2D] = []
 var use_pixel_walk := false
 var walk_frame := 0
 var walk_timer := 0.0
@@ -119,13 +128,13 @@ func _ready() -> void:
 	smoke_back.z_index = 1
 	add_child(smoke_back)
 	sprite = Sprite2D.new()
-	tex_front = _load_art("res://art/sprites/tyrant/tyrant_front.png")
-	tex_chase = _load_art("res://art/sprites/tyrant/tyrant_chase.png")
-	tex_idle = _load_art("res://art/sprites/tyrant/tyrant_idle.png")
-	tex_roar = _load_art("res://art/sprites/tyrant/tyrant_roar.png")
-	tex_attack = _load_art("res://art/sprites/tyrant/tyrant_attack.png")
-	tex_break = _load_art("res://art/sprites/tyrant/tyrant_break.png")
-	tex_stun = _load_art("res://art/sprites/tyrant/tyrant_stun.png")
+	tex_front = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_front.png")
+	tex_chase = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_chase.png")
+	tex_idle = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_idle.png")
+	tex_roar = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_roar.png")
+	tex_attack = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_attack.png")
+	tex_break = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_break.png")
+	tex_stun = _load_art("res://art/sprites/tyrant/gpt_v2/tyrant_stun.png")
 	use_generated = tex_front != null and tex_chase != null
 	walk_tex.clear()
 	for p in WALK_PATHS:
@@ -133,6 +142,9 @@ func _ready() -> void:
 	idle_tex.clear()
 	for p in IDLE_PATHS:
 		idle_tex.append(_load_art(p))
+	attack_tex.clear()
+	for p in ATTACK_PATHS:
+		attack_tex.append(_load_art(p))
 	use_pixel_walk = use_generated and walk_tex.size() == WALK_PATHS.size()
 	for t in walk_tex:
 		if t == null:
@@ -274,7 +286,9 @@ func _attack() -> void:
 	recover_timer = ATTACK_RECOVER
 	slow_timer = 0.0
 	slow_factor = 1.0
-	_kick_action(tex_attack, 1.1)
+	var attack_idx := _facing_index()
+	var attack: Texture2D = attack_tex[attack_idx] if attack_idx < attack_tex.size() and attack_tex[attack_idx] != null else tex_attack
+	_kick_action(attack, 0.48, ATTACK_FRAMES)
 	if player.has_method("stun"):
 		player.stun(1.5)
 	player.velocity = Vector2.ZERO
@@ -363,12 +377,16 @@ func _process(delta: float) -> void:
 		action_timer = maxf(0.0, action_timer - delta)
 		if action_timer <= 0.0:
 			action_tex = null
+			action_frames = 1
 	if use_generated:
 		if stun_timer > 0.0:
 			_set_sprite_tex(tex_stun if tex_stun != null else tex_front, 1)
 			sprite.modulate = Color(0.62, 0.55, 0.55, 0.85)
 		elif action_tex != null:
-			_set_sprite_tex(action_tex, 1)
+			_set_sprite_tex(action_tex, action_frames)
+			if action_frames > 1:
+				var progress := 1.0 - action_timer / maxf(action_duration, 0.001)
+				sprite.frame = mini(action_frames - 1, int(progress * action_frames))
 			sprite.modulate = Color(1, 1, 1, 1)
 		elif use_pixel_walk:
 			_apply_walk_frame(moving, delta)
@@ -436,11 +454,13 @@ func roar() -> void:
 		roar_player.play()
 
 # 播放一次性动作立绘（攻击 / 咆哮 / 破门），到期自动回到待机或追击帧
-func _kick_action(tex: Texture2D, dur: float) -> void:
+func _kick_action(tex: Texture2D, dur: float, frames: int = 1) -> void:
 	if tex == null:
 		return
 	action_tex = tex
 	action_timer = dur
+	action_duration = dur
+	action_frames = maxi(1, frames)
 
 func _load_art(path: String) -> Texture2D:
 	if not ResourceLoader.exists(path):
@@ -465,11 +485,7 @@ func _set_sprite_tex(tex: Texture2D, frames: int) -> void:
 
 # 像素走路：按朝向选条带（front/back/left/right），按时间推帧
 func _apply_walk_frame(moving: bool, delta: float) -> void:
-	var idx := 0
-	if absf(facing.x) >= absf(facing.y):
-		idx = 3 if facing.x > 0.0 else 2
-	else:
-		idx = 0 if facing.y >= 0.0 else 1
+	var idx := _facing_index()
 	if moving:
 		if idx >= walk_tex.size() or walk_tex[idx] == null:
 			return
@@ -481,7 +497,6 @@ func _apply_walk_frame(moving: bool, delta: float) -> void:
 			walk_frame = (walk_frame + 1) % WALK_FRAMES
 		sprite.frame = walk_frame
 	else:
-		# 站立：优先播 4 方向 idle；缺图时退回走路第 1 帧
 		walk_frame = 0
 		walk_timer = 0.0
 		var has_idle := idx < idle_tex.size() and idle_tex[idx] != null
@@ -493,6 +508,11 @@ func _apply_walk_frame(moving: bool, delta: float) -> void:
 		_set_sprite_tex(tex, frames)
 		sprite.frame = int(idle_time * IDLE_FPS) % frames
 	sprite.flip_h = false
+
+func _facing_index() -> int:
+	if absf(facing.x) >= absf(facing.y):
+		return 3 if facing.x > 0.0 else 2
+	return 0 if facing.y >= 0.0 else 1
 
 func fade_out() -> void:
 	fading = true
