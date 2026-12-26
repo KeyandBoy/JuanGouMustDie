@@ -3,8 +3,8 @@
 - 更新时间：2026-12-26
 - 最后操作：opencode（替换开场 / 教程收尾 / 暴君漫画 CG）
 - 分支：main
-- 本轮功能提交：`e6980bb`（校准章节地图楼层图标命中区）
-- 已推送 origin/main：`e6980bb`
+- 本轮功能提交：`6694fab`（替换开场 / 教程收尾 / 暴君漫画 CG）
+- 已推送 origin/main：`6694fab`
 - 工作区：新 CG 已覆盖 `art/cutscene/` 中对应 10 张游戏资源；`gpt模型图/` 为用户提供源图。`tests/shot_*.png` / `_shot_*.png` 等既有截图改动、`_blob_probe` / `_mon_demo` 与其他窗口文件均未纳入本次改动，**不要误提交**；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
