@@ -48,6 +48,7 @@ const FLOOR_STYLE_CONCRETE := 2
 const FLOOR_STYLE_STONE := 3
 const FLOOR_STYLE_SAND := 4
 const FLOOR_STYLE_CARPET := 5
+const FLOOR_STYLE_CLASSROOM_WOOD := 6
 ## 地狱图集（第三层）：行序 0 石砌 / 1 肉褶 / 2 血管 / 3 骨板 / 4 粘膜 / 5 酸蚀。
 ## 和学校图集一样是**灰度**图案，运行时乘房型颜色，所以换色不需要重画贴图。
 const HELL_ATLAS := preload("res://art/sprites/floor/hell_styles.png")
@@ -1536,7 +1537,9 @@ func _floor_style(t: String) -> int:
 	if GameState.world >= 3:
 		return _hell_floor_style(t)
 	match t:
-		"classroom", "library":
+		"classroom":
+			return FLOOR_STYLE_CLASSROOM_WOOD
+		"library":
 			return FLOOR_STYLE_WOOD
 		"lab", "medical", "toilet", "broadcast":
 			return FLOOR_STYLE_TILE
@@ -1601,6 +1604,9 @@ func _hell_floor_pat(t: String) -> Array:
 ## 从 Tilemancer 风格图集取一块地砖，按房间基色着色后贴进目标图。
 func _paint_floor_tile(img: Image, col: int, row: int, base: Color, variant: int, _seed_v: int, style: int = FLOOR_STYLE_TILE) -> void:
 	var c := int(CELL)
+	if style == FLOOR_STYLE_CLASSROOM_WOOD:
+		_paint_classroom_wood_tile(img, col, row, variant)
+		return
 	# 第三层整层换地狱图集（灰度行见 HELL_STYLE_*）；两张图集都是 6 行 x 6 变体，尺寸一致。
 	# 两个缓存分开存，跨层切换（5F -> 11F）时不会拿到上一层的图。
 	var atlas_img: Image
@@ -1620,6 +1626,27 @@ func _paint_floor_tile(img: Image, col: int, row: int, base: Color, variant: int
 			var p := src.get_pixel(x, y)
 			src.set_pixel(x, y, Color(base.r * p.r, base.g * p.g, base.b * p.b, 1.0))
 	img.blit_rect(src, Rect2i(0, 0, c, c), Vector2i(col * c, row * c))
+
+## 普通教室使用明亮暖橡木色短拼板，不再把灰褐图集染成发暗的方砖感。
+func _paint_classroom_wood_tile(img: Image, col: int, row: int, variant: int) -> void:
+	var c := int(CELL)
+	var ox := col * c
+	var oy := row * c
+	var board_h := 10
+	var tone := 1.0 + float(variant % 3 - 1) * 0.035
+	var oak := Color(0.86, 0.67, 0.46) * tone
+	var dark_grain := Color(0.62, 0.43, 0.28)
+	var light_grain := Color(0.96, 0.80, 0.58)
+	for board in range(ceili(float(c) / float(board_h))):
+		var by := board * board_h
+		var bh := mini(board_h, c - by)
+		var board_tone := 1.0 + (0.035 if board % 2 == 0 else -0.035)
+		var plank_color := oak * board_tone
+		img.fill_rect(Rect2i(ox, oy + by, c, bh), plank_color)
+		img.fill_rect(Rect2i(ox, oy + by, c, 1), light_grain)
+		img.fill_rect(Rect2i(ox, oy + by + bh - 1, c, 1), dark_grain)
+		var grain_x := (variant * 3 + board * 5) % (c - 5)
+		img.fill_rect(Rect2i(ox + grain_x, oy + by + maxi(1, bh / 2), 4, 1), dark_grain)
 
 func _paint_wall_tile(img: Image, col: int, row: int, base: Color, mask: int) -> void:
 	var c := int(CELL)

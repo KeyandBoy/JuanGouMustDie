@@ -5,6 +5,8 @@ func _ready() -> void:
 	var game: Variant = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	game._start_level(1)
+	GameState.seed_value = 2024
+	game._setup_level(false)
 	await get_tree().process_frame
 	var classroom_index := -1
 	var classroom_area := -1.0
