@@ -1634,9 +1634,9 @@ func _paint_classroom_wood_tile(img: Image, col: int, row: int, variant: int) ->
 	var oy := row * c
 	var board_h := 10
 	var tone := 1.0 + float(variant % 3 - 1) * 0.035
-	var oak := Color(0.86, 0.67, 0.46) * tone
-	var dark_grain := Color(0.62, 0.43, 0.28)
-	var light_grain := Color(0.96, 0.80, 0.58)
+	var oak := Color(0.78, 0.54, 0.35) * tone
+	var dark_grain := Color(0.55, 0.34, 0.21)
+	var light_grain := Color(0.90, 0.68, 0.47)
 	for board in range(ceili(float(c) / float(board_h))):
 		var by := board * board_h
 		var bh := mini(board_h, c - by)
@@ -1645,8 +1645,12 @@ func _paint_classroom_wood_tile(img: Image, col: int, row: int, variant: int) ->
 		img.fill_rect(Rect2i(ox, oy + by, c, bh), plank_color)
 		img.fill_rect(Rect2i(ox, oy + by, c, 1), light_grain)
 		img.fill_rect(Rect2i(ox, oy + by + bh - 1, c, 1), dark_grain)
-		var grain_x := (variant * 3 + board * 5) % (c - 5)
-		img.fill_rect(Rect2i(ox + grain_x, oy + by + maxi(1, bh / 2), 4, 1), dark_grain)
+		var grain_x := (variant * 7 + board * 11) % (c - 7)
+		var grain_y := by + 2 + variant % 3
+		img.fill_rect(Rect2i(ox + grain_x, oy + grain_y, 5 + variant % 3, 1), dark_grain)
+		img.fill_rect(Rect2i(ox + grain_x + 2, oy + grain_y + 1, 3, 1), light_grain)
+		if variant % 3 == 0 and board == 1:
+			img.fill_rect(Rect2i(ox + (grain_x + 4) % (c - 2), oy + by + 5, 2, 1), dark_grain)
 
 func _paint_wall_tile(img: Image, col: int, row: int, base: Color, mask: int) -> void:
 	var c := int(CELL)

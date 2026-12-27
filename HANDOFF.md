@@ -1,11 +1,11 @@
 # HANDOFF（双工具交接状态）
 
 - 更新时间：2026-12-27
-- 最后操作：opencode（普通教室改为浅橡木地板）
+- 最后操作：opencode（加深普通教室木地板棕色并增强木纹）
 - 分支：main
-- 本轮功能提交：`30dd7ae`（普通教室浅橡木地板）
-- 已推送 origin/main：`a3539c5`
-- 工作区：用户反馈教室地面过暗、非木色后，普通教室地板单独改为明亮浅橡木横向拼板，更新实机截图 `art/room_designs/iteration_02/classroom_in_game.png`；图书室和其他房型不变。实现位于 `scripts/school_map.gd` 的普通教室专属地板样式。等待用户确认木色与明度，再决定是否扩展到其他房间。桌面细节实现位于 `scripts/interactable.gd` / `scripts/main.gd`，截图探针为 `tests/_classroom_detail_preview.tscn`。此前第二层新增独牢 / 审讯室 / 看守值房的生成与基础逻辑；最终家具模型等用户模板图。房间 prompt 记录在 `二层房间模板生成提示词.md`。地砖图集已适配到 `art/sprites/floor/`，新 CG 已覆盖 `art/cutscene/` 中 10 张游戏资源。`tests/shot_*.png` / `_shot_*.png` 等既有截图改动、`_blob_probe` / `_mon_demo` 与其他窗口文件均未纳入本次改动，**不要误提交**；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
+- 本轮功能提交：`30dd7ae`（普通教室浅橡木地板；棕色木纹微调待提交）
+- 已推送 origin/main：`e219e5e`
+- 工作区：用户反馈教室地面过暗、非木色后，普通教室地板已改为暖色横向木板；本轮再根据反馈加深为棕色并增强木纹，更新 `art/room_designs/iteration_02/classroom_in_game.png`。图书室和其他房型不变。实现位于 `scripts/school_map.gd` 的普通教室专属地板样式。等待用户确认木色与木纹密度，再决定是否扩展到其他房间。桌面细节实现位于 `scripts/interactable.gd` / `scripts/main.gd`，截图探针为 `tests/_classroom_detail_preview.tscn`。此前第二层新增独牢 / 审讯室 / 看守值房的生成与基础逻辑；最终家具模型等用户模板图。房间 prompt 记录在 `二层房间模板生成提示词.md`。地砖图集已适配到 `art/sprites/floor/`，新 CG 已覆盖 `art/cutscene/` 中 10 张游戏资源。`tests/shot_*.png` / `_shot_*.png` 等既有截图改动、`_blob_probe` / `_mon_demo` 与其他窗口文件均未纳入本次改动，**不要误提交**；`tests/_world_probe.gd` 显示 modified 但 `git diff` 为空（换行符差异，内容没变），别误提交。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
 - **分工提醒**：第一层已完工；第二层（6~10F）与第三层（11~15F）分窗口推进，文件边界见 `协作_分文件方案.md`；跨窗口 API 一律 `has_method()` 保护。同一时间只开一个 AI，`SESSION.lock` 拦第二个。
 
