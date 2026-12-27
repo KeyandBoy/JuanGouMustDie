@@ -1084,7 +1084,8 @@ func _spawn_desks() -> void:
 
 func _make_desk(pos: Vector2, eff: float, room: int, rect: Rect2) -> Node2D:
 	var desk: Node2D = desk_scene.new()
-	desk.setup_desk(pos, eff, room)
+	var room_type := String(map.room_types[room]) if room >= 0 and room < map.room_types.size() else ""
+	desk.setup_desk(pos, eff, room, room_type)
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
