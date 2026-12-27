@@ -3,7 +3,7 @@
 - 更新时间：2026-12-27
 - 最后操作：opencode（接入新版主角立绘与模型）
 - 分支：feat/tyrant-gpt-model
-- 本轮功能提交：进行中（新版主角立绘与模型接入）
+- 本轮功能提交：`12096d9`（新版主角立绘与模型接入）
 - 已推送 origin/feat/tyrant-gpt-model：`0aa0af7`（暴君模型与交接记录）；基线 `origin/main`：`35d6e0e`
 - 工作区：暴君资源位于 `art/sprites/tyrant/gpt_v2/`；主角新版行走/倒地资源位于 `art/sprites/player/gpt_v2/`，对话头像与开场立绘位于 `art/portraits/`、`art/cutscene/`。用户原始主角素材保留在 E 盘提供目录，不覆盖。
 - 另外：`素材/` 被 gitignore 且授权不明；`art/furniture/README.md` 已标注「授权未确认，发布前替换」。
