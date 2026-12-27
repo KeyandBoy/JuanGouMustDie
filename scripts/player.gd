@@ -5,20 +5,19 @@ signal interacted
 const ShadowScript := preload("res://scripts/shadow.gd")
 const TorchScript := preload("res://scripts/torch_light.gd")
 
-# 角色贴图：由 tools/chargen_compose.py 从 CharGen(LPC) 素材合成，64x64 x 8 帧
-# 走路循环 4 方向；idle 为 2 帧呼吸循环。
-const TEX_WALK_FRONT := preload("res://art/sprites/lpc/player_walk_front.png")
-const TEX_WALK_BACK := preload("res://art/sprites/lpc/player_walk_back.png")
-const TEX_WALK_LEFT := preload("res://art/sprites/lpc/player_walk_left.png")
-const TEX_WALK_RIGHT := preload("res://art/sprites/lpc/player_walk_right.png")
-const TEX_IDLE_FRONT := preload("res://art/sprites/lpc/player_idle_front.png")
-const TEX_IDLE_BACK := preload("res://art/sprites/lpc/player_idle_back.png")
-const TEX_IDLE_LEFT := preload("res://art/sprites/lpc/player_idle_left.png")
-const TEX_IDLE_RIGHT := preload("res://art/sprites/lpc/player_idle_right.png")
+# 新主角模型：四方向各 8 帧，单帧 64x64；待机固定使用该方向的第一帧。
+const TEX_WALK_FRONT := preload("res://art/sprites/player/gpt_v2/walk_front.png")
+const TEX_WALK_BACK := preload("res://art/sprites/player/gpt_v2/walk_back.png")
+const TEX_WALK_LEFT := preload("res://art/sprites/player/gpt_v2/walk_left.png")
+const TEX_WALK_RIGHT := preload("res://art/sprites/player/gpt_v2/walk_right.png")
+const TEX_IDLE_FRONT := preload("res://art/sprites/player/gpt_v2/idle_front.png")
+const TEX_IDLE_BACK := preload("res://art/sprites/player/gpt_v2/idle_back.png")
+const TEX_IDLE_LEFT := preload("res://art/sprites/player/gpt_v2/idle_left.png")
+const TEX_IDLE_RIGHT := preload("res://art/sprites/player/gpt_v2/idle_right.png")
 
 # 冲刺直接复用走路帧、提高播放速度。
 const WALK_FRAMES := 8
-const IDLE_FRAMES := 2
+const IDLE_FRAMES := 1
 const WALK_FPS := 11.0
 const RUN_FPS := 18.0
 const IDLE_FPS := 2.4

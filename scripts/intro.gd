@@ -4,7 +4,7 @@ signal finished
 
 const SCENES := [
 	{
-		"bg": "res://art/cutscene/intro_classroom.png",
+		"bg": "res://art/cutscene/player_rewatch.png",
 		"text": "我以为，只是睡了一觉。",
 		"dur": 1.5,
 		"danger": false,
@@ -30,7 +30,7 @@ const SCENES := [
 		"hide_line": true,
 	},
 	{
-		"bg": "res://art/cutscene/intro_hall.png",
+		"bg": "res://art/cutscene/player_running.png",
 		"text": "这里是 躺平世界：内卷违法，被发现就会被打死。\n可我的「学习之魂」，不允许我裸考。",
 		"dur": 16.0,
 		"danger": false,
@@ -42,6 +42,7 @@ const SCENES := [
 
 const TITLE_TEXT := "卷狗必须死"
 const SUB_TEXT := "不学习，就死。"
+const TITLE_BG := preload("res://art/cutscene/player_moonlight.png")
 
 const OUTRO_SCENES := [
 	{
@@ -334,7 +335,9 @@ func _title_card() -> void:
 	if _cam != null:
 		_cam.scale = Vector2.ONE
 		_cam.position = Vector2.ZERO
-	_bg_dark.color = Color(0.0, 0.0, 0.0, 0.92)
+	if _bg != null:
+		_bg.texture = TITLE_BG
+	_bg_dark.color = Color(0.0, 0.0, 0.0, 0.52)
 	_line.text = ""
 	_line.modulate.a = 0.0
 	_line.pivot_offset = _line.size * 0.5

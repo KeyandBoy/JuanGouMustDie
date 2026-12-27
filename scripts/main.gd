@@ -86,6 +86,7 @@ const DEATH_TIPS: Array[String] = [
 	"深夜楼的视野很小，贴着墙走比在走廊中间安全。",
 	"关门能挡住追击者，但也会挡住你自己的退路。",
 ]
+const PLAYER_DOWNED_FRONT := preload("res://art/sprites/player/gpt_v2/down_front.png")
 
 const TUTORIAL_QUESTIONS: Array = [
 	{"grade": "junior", "subject": "math", "type": "choice", "prompt": "1 + 1 = ?", "options": ["1", "2", "3", "4"], "answer": "2", "explain": "送分题"},
@@ -2619,6 +2620,14 @@ func _show_end_panel(title: String, desc: String) -> void:
 
 	# C10：失败界面补正确率 + 错题列表；C13：随机小贴士
 	if title == "失败":
+		var downed := TextureRect.new()
+		downed.texture = PLAYER_DOWNED_FRONT
+		downed.custom_minimum_size = Vector2(96.0, 64.0)
+		downed.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		downed.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		downed.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		downed.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		vbox.add_child(downed)
 		var acc := GameState.star_accuracy()
 		var lines: Array[String] = [
 			"用时 %s　正确率 %.0f%%（%d/%d）" % [

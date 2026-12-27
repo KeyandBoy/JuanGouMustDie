@@ -1,11 +1,11 @@
 class_name DialogueDb
 extends RefCounted
 
-## 说话人 -> 像素头像（tools/make_portraits.py 生成，64x64 头肩裁切）。
+## 说话人 -> 对话头像；主角使用新版立绘裁切，其余角色沿用像素头像。
 ## 新增可对话角色时在这里登记；条目自带 portrait 时以条目为准。
 const PORTRAITS := {
-	"主角": preload("res://art/portraits/player_head.png"),
-	"我": preload("res://art/portraits/player_head.png"),
+	"主角": preload("res://art/portraits/player_gpt_v2.png"),
+	"我": preload("res://art/portraits/player_gpt_v2.png"),
 	"卷狗": preload("res://art/portraits/juan_head.png"),
 	"同桌": preload("res://art/portraits/student_head.png"),
 	"学生": preload("res://art/portraits/student_head.png"),

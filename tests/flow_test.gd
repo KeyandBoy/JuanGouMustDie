@@ -1178,6 +1178,24 @@ func _ready() -> void:
 	else:
 		_check(false, "tyrant: script loads", failures)
 
+	var player_script = load("res://scripts/player.gd")
+	if player_script != null:
+		var player_probe = player_script.new()
+		var player_walk_ok := int(player_probe.WALK_FRAMES) == 8 and int(player_probe.IDLE_FRAMES) == 1
+		for dir in ["front", "back", "left", "right"]:
+			var walk_tex: Texture2D = load("res://art/sprites/player/gpt_v2/walk_%s.png" % dir)
+			var idle_tex: Texture2D = load("res://art/sprites/player/gpt_v2/idle_%s.png" % dir)
+			player_walk_ok = player_walk_ok and walk_tex != null and walk_tex.get_width() == 512 and walk_tex.get_height() == 64
+			player_walk_ok = player_walk_ok and idle_tex != null and idle_tex.get_width() == 64 and idle_tex.get_height() == 64
+		var downed_tex: Texture2D = load("res://art/sprites/player/gpt_v2/down_front.png")
+		player_walk_ok = player_walk_ok and downed_tex != null and downed_tex.get_width() == 96 and downed_tex.get_height() == 64
+		_check(player_walk_ok, "player: new four-direction walk, idle, and downed sprites load", failures)
+		player_probe.free()
+	else:
+		_check(false, "player: script loads", failures)
+	_check(ResourceLoader.exists("res://art/portraits/player_gpt_v2.png"), "player: new dialogue portrait exists", failures)
+	_check(ResourceLoader.exists("res://art/cutscene/player_rewatch.png") and ResourceLoader.exists("res://art/cutscene/player_running.png") and ResourceLoader.exists("res://art/cutscene/player_moonlight.png"), "player: new intro illustrations exist", failures)
+
 	var asc_a := Vector2.ZERO
 	var asc_b := Vector2.ZERO
 	var asc_ok := false
