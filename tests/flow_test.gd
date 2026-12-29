@@ -299,6 +299,9 @@ func _ready() -> void:
 	_check(not GameState.exam_hint, "exam hint locked by default", failures)
 	_check(not GameState.get_item_def("intel").is_empty(), "intel item defined", failures)
 	_check(GameState.get_item_def("judge_hammer").get("kind", "") == "active", "judge hammer is an active skill", failures)
+	_check(GameState.get_item_def("mutation_stabilizer").get("kind", "") == "story" and
+		not bool(GameState.get_item_def("mutation_stabilizer").get("drop_pool", true)),
+		"mutation stabilizer is a story-only drop, not random loot", failures)
 	_check(GameState.monster_kill_required("slime") == 1 and GameState.monster_kill_required("zombie") == 2 and GameState.monster_kill_required("impostor") == 3 and GameState.monster_kill_required("minotaur") == 4, "judge hammer monster hit tiers", failures)
 	var old_kills := GameState.monsters_killed_run
 	var old_bad_unlock: Variant = GameState.story_flags.get("bad_ending_unlocked", null)
@@ -1202,6 +1205,40 @@ func _ready() -> void:
 	GameState.judge_hammer_cooldown = 0.0
 	inst.hud._process(0.0)
 	_check(not inst.hud._hammer_cooldown_overlays[0].visible, "hammer: cooldown overlay clears when ready", failures)
+	var practice_before_stabilizer_test := GameState.practice_mode
+	var stabilizer_flag_before: Variant = GameState.story_flags.get("mutation_stabilizer_dropped_run", null)
+	GameState.practice_mode = false
+	GameState.story_flags.erase("mutation_stabilizer_dropped_run")
+	var pickups_before_stabilizer_test: Array = get_tree().get_nodes_in_group("pickups").duplicate()
+	var stabilizers_before := 0
+	for pickup_before in pickups_before_stabilizer_test:
+		if pickup_before.item_id == "mutation_stabilizer":
+			stabilizers_before += 1
+	inst._drop_mutation_stabilizer(Vector2(8000.0, 8000.0))
+	await get_tree().process_frame
+	var stabilizers_after := 0
+	for pickup_after in get_tree().get_nodes_in_group("pickups"):
+		if pickup_after.item_id == "mutation_stabilizer":
+			stabilizers_after += 1
+	_check(stabilizers_after == stabilizers_before + 1 and
+		bool(GameState.story_flags.get("mutation_stabilizer_dropped_run", false)),
+		"pyramid head kill drops the mutation stabilizer", failures)
+	inst._drop_mutation_stabilizer(Vector2(8000.0, 8000.0))
+	await get_tree().process_frame
+	var stabilizers_after_duplicate := 0
+	for pickup_after in get_tree().get_nodes_in_group("pickups"):
+		if pickup_after.item_id == "mutation_stabilizer":
+			stabilizers_after_duplicate += 1
+	_check(stabilizers_after_duplicate == stabilizers_after, "mutation stabilizer only drops once per run", failures)
+	for pickup in get_tree().get_nodes_in_group("pickups"):
+		if not pickups_before_stabilizer_test.has(pickup) and pickup.item_id == "mutation_stabilizer":
+			pickup.queue_free()
+	await get_tree().process_frame
+	GameState.practice_mode = practice_before_stabilizer_test
+	if stabilizer_flag_before == null:
+		GameState.story_flags.erase("mutation_stabilizer_dropped_run")
+	else:
+		GameState.story_flags["mutation_stabilizer_dropped_run"] = stabilizer_flag_before
 	GameState.inventory.clear()
 	GameState.add_item("stink")
 	inst._use_item(0)
@@ -1288,6 +1325,7 @@ func _ready() -> void:
 		"res://art/sprites/monsters/impostor_04_walk_front.png",
 		"res://art/sprites/pyramid_head/pyramid_head_walk_front.png",
 		"res://art/ui/icons/judge_hammer.png",
+		"res://art/ui/icons/mutation_stabilizer.png",
 	]:
 		_check(ResourceLoader.exists(path), "new model resource exists: %s" % path, failures)
 	var imported_student_script = load("res://scripts/student.gd")

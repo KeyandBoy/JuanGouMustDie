@@ -64,7 +64,7 @@ const ITEM_RARITY := {
 	"coffee": "common", "bread": "common", "smoke": "rare", "chair": "rare",
 	"stink": "common", "portal": "legendary", "shovel": "epic", "lamp": "rare",
 	"notes": "epic", "shoes": "epic", "stopwatch": "rare", "intel": "epic", "ears": "rare",
-	"judge_hammer": "legendary",
+	"judge_hammer": "legendary", "mutation_stabilizer": "legendary",
 }
 const MONSTER_KILLS_FOR_BAD_ENDING := 30
 const JUDGE_HAMMER_COOLDOWN := 12.0
@@ -103,6 +103,7 @@ const ITEM_DEFS := {
 	"intel": {"name": "巡查情报", "desc": "12 秒内显示巡查者位置与路线", "color": Color(0.86, 0.36, 0.62)},
 	"ears": {"name": "耳塞", "desc": "本关学习/答题的翻书声更小", "color": Color(0.80, 0.82, 0.90)},
 	"judge_hammer": {"name": "断罪钉锤", "desc": "主动技能：攻击最近的近身怪物；冷却 12 秒。怪物会在本局累计受击后被击杀。", "color": Color(0.72, 0.66, 0.56), "drop_pool": false, "kind": "active"},
+	"mutation_stabilizer": {"name": "突变稳定器", "desc": "胸挂式剧情道具：三角头击杀暴君后掉落。", "color": Color(0.62, 0.60, 0.55), "drop_pool": false, "kind": "story"},
 }
 ## 常驻装备与消耗品分表：装备只从星星商店购买，不进消耗品背包或关卡掉落。
 const EQUIPMENT_DEFS := {
@@ -314,7 +315,7 @@ func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"])
 	subjects = p_subjects
 	practice_mode = false
 	for k in story_flags.keys():
-		if String(k).begins_with("dlg_lv_") or String(k) == "judge_hammer_dropped_run":
+		if String(k).begins_with("dlg_lv_") or String(k) in ["judge_hammer_dropped_run", "mutation_stabilizer_dropped_run"]:
 			story_flags.erase(k)
 	set_level(1)
 	study = 0.0

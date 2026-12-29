@@ -13,10 +13,12 @@ NPC_ROOT = MODEL_ROOT / "人类npc模型"
 MONSTER_ROOT = MODEL_ROOT / "怪物模型"
 PYRAMID_ROOT = MODEL_ROOT / "三角头"
 PLAYER_ROOT = MODEL_ROOT / "主角"
+ITEM_ROOT = MODEL_ROOT / "道具"
 NPC_OUT = ROOT / "art" / "sprites" / "npc"
 MONSTER_OUT = ROOT / "art" / "sprites" / "monsters"
 PYRAMID_OUT = ROOT / "art" / "sprites" / "pyramid_head"
 PORTRAIT_OUT = ROOT / "art" / "portraits"
+ICON_OUT = ROOT / "art" / "ui" / "icons"
 
 NPC_SOURCES = {
     "student": "害羞书呆子学生四向走路精灵图-1.png",
@@ -54,6 +56,7 @@ PSEUDO_SOURCE = "伪人.png"
 MIMIC_SOURCE = "紫红宝箱怪四向行走图-2.png"
 PYRAMID_SOURCE = "三角头四方向图.png"
 PLAYER_PORTRAIT_SOURCE = "回望教室的少年-2.png"
+MUTATION_STABILIZER_SOURCE = "胸挂式突变稳定器三视图.png"
 
 
 def erase_connected_background(image: Image.Image) -> Image.Image:
@@ -167,6 +170,17 @@ def make_portraits() -> None:
     tyrant.resize((256, 256), Image.Resampling.NEAREST).save(PORTRAIT_OUT / "tyrant_gpt.png")
 
 
+def make_mutation_stabilizer_icon() -> None:
+    source = Image.open(ITEM_ROOT / MUTATION_STABILIZER_SOURCE).convert("RGBA")
+    # The supplied sheet is front / side / three-quarter views in equal columns.
+    front = source.crop((0, 0, source.width // 3, source.height))
+    bbox = front.getchannel("A").getbbox()
+    if bbox is None:
+        raise ValueError("mutation stabilizer front view is empty")
+    ICON_OUT.mkdir(parents=True, exist_ok=True)
+    frame_to_canvas(front.crop(bbox), 64, 0.90).save(ICON_OUT / "mutation_stabilizer.png")
+
+
 def main() -> None:
     if not NPC_ROOT.is_dir() or not MONSTER_ROOT.is_dir():
         raise SystemExit("supplied model folders are missing")
@@ -205,6 +219,7 @@ def main() -> None:
     PYRAMID_OUT.mkdir(parents=True, exist_ok=True)
     source_strip(PYRAMID_ROOT / PYRAMID_SOURCE, PYRAMID_OUT, "pyramid_head", size=96)
     make_portraits()
+    make_mutation_stabilizer_icon()
     # Remove import sidecars whose source PNGs were intentionally retired above.
     for output_dir in (NPC_OUT, MONSTER_OUT, PYRAMID_OUT, PORTRAIT_OUT):
         for sidecar in output_dir.glob("*.png.import"):

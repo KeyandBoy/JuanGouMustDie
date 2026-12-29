@@ -1996,11 +1996,24 @@ func _maybe_spawn_pyramid_head() -> void:
 func _crush_tyrant_with_pyramid_head(old_tyrant: Node2D) -> void:
 	await get_tree().create_timer(1.5).timeout
 	if is_instance_valid(old_tyrant):
+		_drop_mutation_stabilizer(old_tyrant.global_position)
 		old_tyrant.queue_free()
 	tyrant = null
 	GameState.tyrant_active = is_instance_valid(pyramid_head)
-	hud.toast("三角头从黑暗中现身，暴君被它击退了！")
+	hud.toast("三角头从黑暗中现身，击杀暴君并留下了突变稳定器！")
 	Fx.shake(self, 3)
+
+func _drop_mutation_stabilizer(world_pos: Vector2) -> void:
+	if GameState.practice_mode or bool(GameState.story_flags.get("mutation_stabilizer_dropped_run", false)):
+		return
+	GameState.story_flags["mutation_stabilizer_dropped_run"] = true
+	var def: Dictionary = GameState.get_item_def("mutation_stabilizer")
+	var pickup = item_spawn_script.new()
+	pickup.setup("mutation_stabilizer", def.get("color", Color.WHITE))
+	pickup.position = world_pos
+	pickup.picked.connect(_on_item_picked)
+	pickup.full.connect(_on_item_full)
+	add_child(pickup)
 
 func _on_pyramid_head_hit() -> void:
 	if breath != null:
