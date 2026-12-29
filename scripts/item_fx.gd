@@ -72,6 +72,34 @@ func burst(id: String, pos: Vector2, target := Vector2.INF) -> void:
 		"ears":
 			_waves(pos, 2, Color(0.72, 0.76, 0.92), 0.1, 0.6)
 			_ring(pos, Color(0.8, 0.82, 0.95), 46.0)
+		"judge_hammer":
+			var at := target if target != Vector2.INF else pos
+			var stage := GameState.judge_hammer_stage()
+			var impact := GameState.judge_hammer_effect_color()
+			var direction := (at - pos).normalized()
+			if direction.length_squared() < 0.01:
+				direction = Vector2.RIGHT
+			if stage == 0:
+				_spawn({
+					"k": "thrust", "p": pos, "d": direction,
+					"len": minf(pos.distance_to(at), 46.0), "c": Color(0.92, 0.86, 0.68),
+					"dur": 0.16,
+				})
+			elif stage == 1:
+				_spawn({
+					"k": "slash", "p": pos.lerp(at, 0.55), "d": direction,
+					"c": Color(0.98, 0.68, 0.37), "dur": 0.24,
+				})
+			else:
+				_spawn({
+					"k": "chop", "p": at, "d": direction,
+					"c": Color(0.96, 0.20, 0.24), "dur": 0.32,
+				})
+			_ring(at, impact, 42.0 + float(stage) * 18.0)
+			_sparks(at, 5 + stage * 4, impact, 95.0 + float(stage) * 30.0)
+			_puffs(at, 3 + stage * 2, Color(0.28, 0.23, 0.20), 14.0 + float(stage) * 9.0, 0.4)
+			if stage == 2:
+				_waves(at, 3, Color(0.92, 0.12, 0.20), 0.08, 0.62)
 	queue_redraw()
 
 func _aura(id: String, dur: float) -> void:
@@ -212,6 +240,9 @@ func _draw() -> void:
 			"star": _draw_star(part, u)
 			"wave": _draw_wave(part, u)
 			"streak": _draw_streak(part, u)
+			"thrust": _draw_thrust(part, u)
+			"slash": _draw_slash(part, u)
+			"chop": _draw_chop(part, u)
 
 func _draw_icon(part: Dictionary, u: float) -> void:
 	var tex: Texture2D = part.get("tex")
@@ -299,3 +330,40 @@ func _draw_streak(part: Dictionary, u: float) -> void:
 	var col: Color = part["c"]
 	var start := p + d * (34.0 * u)
 	draw_line(start, start + d * float(part["len"]), Color(col, col.a * (1.0 - u) * 0.9), 2.0, true)
+
+func _draw_thrust(part: Dictionary, u: float) -> void:
+	var p: Vector2 = part["p"]
+	var d: Vector2 = part["d"]
+	var col: Color = part["c"]
+	var tip := p + d * float(part["len"]) * u
+	var alpha := 1.0 - u * 0.55
+	draw_line(p, tip, Color(col, alpha * 0.78), 5.0 * (1.0 - u) + 1.0, true)
+	var cross := d.rotated(PI * 0.5) * 3.0
+	draw_line(tip - d * 5.0 - cross, tip + d * 5.0 + cross, Color(1.0, 0.92, 0.72, alpha), 2.0, true)
+
+func _draw_slash(part: Dictionary, u: float) -> void:
+	var p: Vector2 = part["p"]
+	var d: Vector2 = part["d"]
+	var col: Color = part["c"]
+	var center_angle := d.angle()
+	var sweep := PI * 0.88 * u
+	var start_angle := center_angle - PI * 0.44
+	var radius := 22.0 + 16.0 * u
+	draw_arc(p, radius, start_angle, start_angle + sweep, 24,
+		Color(col, 0.88 * (1.0 - u * 0.68)), 4.0 - u * 1.5, true)
+	draw_arc(p, radius - 5.0, start_angle, start_angle + sweep, 20,
+		Color(1.0, 0.88, 0.68, 0.52 * (1.0 - u)), 1.5, true)
+
+func _draw_chop(part: Dictionary, u: float) -> void:
+	var p: Vector2 = part["p"]
+	var d: Vector2 = part["d"]
+	var col: Color = part["c"]
+	var axis := d.rotated(0.68)
+	var start := p - axis * 34.0
+	var tip := start.lerp(p + axis * 34.0, u)
+	var side := axis.rotated(PI * 0.5) * 5.0
+	var alpha := 1.0 - u * 0.65
+	draw_line(start - side, tip - side, Color(0.16, 0.08, 0.08, alpha * 0.7), 9.0, true)
+	draw_line(start + side, tip + side, Color(0.16, 0.08, 0.08, alpha * 0.7), 9.0, true)
+	draw_line(start, tip, Color(col, alpha), 5.0, true)
+	draw_line(start + side * 2.0, tip + side * 2.0, Color(1.0, 0.68, 0.56, alpha * 0.75), 1.7, true)

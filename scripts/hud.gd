@@ -926,10 +926,10 @@ func _refresh_inventory() -> void:
 			var rdef: Dictionary = GameState.rarity_def(rar)
 			tip_text = "[%s] %s\n%s" % [String(rdef.get("name", "普通")), String(d_tip.get("name", _slot_items[i])), String(d_tip.get("desc", ""))]
 			if _slot_items[i] == "judge_hammer":
-				tip_text += "\n当前%s：距离 %.0f，冷却 %.0f 秒；击杀 %d / %d 升中形态，%d 杀升长形态并触发坏结局。" % [
+				tip_text += "\n当前%s：攻击距离 %.0f，冷却 %.0f 秒；短刺击→单手挥击需 %d 杀，累计 %d 杀解锁双手重劈并触发坏结局。" % [
 					GameState.judge_hammer_stage_name(), GameState.judge_hammer_range(),
 					GameState.judge_hammer_cooldown_for_stage(), GameState.JUDGE_HAMMER_STAGE_KILLS[0],
-					GameState.MONSTER_KILLS_FOR_BAD_ENDING, GameState.MONSTER_KILLS_FOR_BAD_ENDING]
+					GameState.MONSTER_KILLS_FOR_BAD_ENDING]
 		else:
 			tip_text = "空格\n使用道具后自动填入"
 		bind_tooltip(slot, func() -> String: return tip_text)

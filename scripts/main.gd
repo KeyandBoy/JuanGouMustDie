@@ -2941,7 +2941,7 @@ func _use_item(index: int) -> void:
 
 func _use_judge_hammer(_index: int) -> void:
 	if GameState.judge_hammer_cooldown > 0.0:
-		hud.toast("断罪钉锤还在冷却：%.1f 秒" % GameState.judge_hammer_cooldown)
+		hud.toast("断罪钉刃还在冷却：%.1f 秒" % GameState.judge_hammer_cooldown)
 		return
 	var target: Node2D = null
 	var nearest: float = GameState.judge_hammer_range()
@@ -2954,7 +2954,7 @@ func _use_judge_hammer(_index: int) -> void:
 		nearest = distance
 		target = enemy
 	if target == null:
-		hud.toast("附近没有能被断罪钉锤击中的怪物")
+		hud.toast("附近没有能被断罪钉刃击中的怪物")
 		return
 	GameState.judge_hammer_cooldown = GameState.judge_hammer_cooldown_for_stage()
 	item_fx.burst("judge_hammer", player.position, target.position)
@@ -2965,16 +2965,16 @@ func _use_judge_hammer(_index: int) -> void:
 		hud._refresh_inventory()
 		if GameState.monsters_killed_run == GameState.MONSTER_KILLS_FOR_BAD_ENDING:
 			SaveManager.save_run()
-			hud.toast("断罪钉锤成长为长形态 · 坏结局触发")
+			hud.toast("断罪钉刃成长为长形态 · 坏结局触发")
 			_show_bad_ending_recap()
 		elif new_stage == 1 and GameState.monsters_killed_run == GameState.JUDGE_HAMMER_STAGE_KILLS[0]:
-			hud.toast("断罪钉锤成长为中形态 · 攻击距离、伤害提升")
+			hud.toast("断罪钉刃成长为中形态 · 单手挥击解锁")
 		else:
-			hud.toast("怪物已击杀（钉锤%s · 本局 %d / %d）" % [
+			hud.toast("怪物已击杀（钉刃%s · 本局 %d / %d）" % [
 				GameState.judge_hammer_stage_name(), GameState.monsters_killed_run,
 				GameState.MONSTER_KILLS_FOR_BAD_ENDING])
 	else:
-		hud.toast("断罪钉锤命中（%d / %d）" % [target.weapon_hits, target.hammer_hits_to_kill()])
+		hud.toast("断罪钉刃命中（%d / %d）" % [target.weapon_hits, target.hammer_hits_to_kill()])
 
 ## 三角头被击败时由 Boss 节点调用；本局只掉落一次，普通随机掉落不会生成该道具。
 func on_pyramid_head_defeated(world_pos: Vector2) -> void:
@@ -3349,7 +3349,7 @@ func _show_bad_ending_recap() -> void:
 	title.add_theme_color_override("font_color", UiTheme.COL_ORANGE)
 	box.add_child(title)
 	var body := Label.new()
-	body.text = "你用断罪钉锤猎杀了太多怪物。\n走廊终于安静下来，门后的东西却开始模仿你的脚步。"
+	body.text = "你用断罪钉刃猎杀了太多怪物。\n走廊终于安静下来，门后的东西却开始模仿你的脚步。"
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(body)

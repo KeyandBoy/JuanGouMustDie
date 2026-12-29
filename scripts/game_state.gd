@@ -104,7 +104,7 @@ const ITEM_DEFS := {
 	"stopwatch": {"name": "秒表", "desc": "本关冲刺能量恢复 +20%", "color": Color(0.72, 0.74, 0.78)},
 	"intel": {"name": "巡查情报", "desc": "12 秒内显示巡查者位置与路线", "color": Color(0.86, 0.36, 0.62)},
 	"ears": {"name": "耳塞", "desc": "本关学习/答题的翻书声更小", "color": Color(0.80, 0.82, 0.90)},
-	"judge_hammer": {"name": "断罪钉锤", "desc": "主动技能：攻击最近的近身怪物；冷却 12 秒。怪物会在本局累计受击后被击杀。", "color": Color(0.72, 0.66, 0.56), "drop_pool": false, "kind": "active"},
+	"judge_hammer": {"name": "断罪钉刃", "desc": "主动技能：自动攻击范围内最近的怪物。短形态短刺击、中形态单手挥击、长形态双手重劈；击杀使钉刃成长，攻击距离与威力提升，但冷却变长。", "color": Color(0.72, 0.66, 0.56), "drop_pool": false, "kind": "active"},
 	"mutation_stabilizer": {"name": "突变稳定器", "desc": "胸挂式剧情道具：三角头击杀暴君后掉落。", "color": Color(0.62, 0.60, 0.55), "drop_pool": false, "kind": "story"},
 }
 ## 常驻装备与消耗品分表：装备只从星星商店购买，不进消耗品背包或关卡掉落。
@@ -774,6 +774,13 @@ func judge_hammer_range() -> float:
 
 func judge_hammer_cooldown_for_stage() -> float:
 	return JUDGE_HAMMER_STAGE_COOLDOWN[judge_hammer_stage()]
+
+func judge_hammer_effect_color() -> Color:
+	return [
+		Color(0.82, 0.72, 0.55),
+		Color(0.91, 0.43, 0.23),
+		Color(0.92, 0.12, 0.20),
+	][judge_hammer_stage()]
 
 func judge_hammer_hits_required(role_name: String) -> int:
 	return maxi(1, monster_kill_required(role_name) - judge_hammer_stage())

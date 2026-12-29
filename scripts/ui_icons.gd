@@ -7,6 +7,12 @@ extends Object
 static var _cache: Dictionary = {}
 
 static func item(id: String) -> Texture2D:
+	if id == "judge_hammer":
+		var stages := ["short", "mid", "long"]
+		var stage: String = stages[GameState.judge_hammer_stage()]
+		var stage_icon := _load("res://art/ui/icons/judge_hammer_%s.png" % stage)
+		if stage_icon != null:
+			return stage_icon
 	return _load("res://art/ui/icons/%s.png" % id)
 
 static func lock() -> Texture2D:

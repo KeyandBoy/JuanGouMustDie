@@ -306,18 +306,27 @@ func _ready() -> void:
 	var old_kills := GameState.monsters_killed_run
 	var old_bad_unlock: Variant = GameState.story_flags.get("bad_ending_unlocked", null)
 	GameState.monsters_killed_run = 11
+	var hammer_short_icon := UiIcons.item("judge_hammer")
 	_check(GameState.judge_hammer_stage() == 0 and GameState.judge_hammer_range() == 84.0 and
-		GameState.judge_hammer_hits_required("minotaur") == 4, "judge hammer short form stats", failures)
+		GameState.judge_hammer_hits_required("minotaur") == 4 and hammer_short_icon != null and
+		hammer_short_icon.resource_path.ends_with("judge_hammer_short.png"),
+		"judge hammer short form stats and icon", failures)
 	GameState.monsters_killed_run = 12
+	var hammer_mid_icon := UiIcons.item("judge_hammer")
 	_check(GameState.judge_hammer_stage() == 1 and GameState.judge_hammer_range() == 104.0 and
 		GameState.judge_hammer_cooldown_for_stage() == 14.0 and
-		GameState.judge_hammer_hits_required("minotaur") == 3, "judge hammer grows to mid form at 12 kills", failures)
+		GameState.judge_hammer_hits_required("minotaur") == 3 and hammer_mid_icon != null and
+		hammer_mid_icon.resource_path.ends_with("judge_hammer_mid.png"),
+		"judge hammer grows to mid form at 12 kills and swaps icon", failures)
 	GameState.monsters_killed_run = 29
 	_check(GameState.judge_hammer_stage() == 1, "judge hammer remains mid form until 30 kills", failures)
 	GameState.monsters_killed_run = 30
+	var hammer_long_icon := UiIcons.item("judge_hammer")
 	_check(GameState.judge_hammer_stage() == 2 and GameState.judge_hammer_range() == 124.0 and
 		GameState.judge_hammer_cooldown_for_stage() == 16.0 and
-		GameState.judge_hammer_hits_required("minotaur") == 2, "judge hammer long form stats at 30 kills", failures)
+		GameState.judge_hammer_hits_required("minotaur") == 2 and hammer_long_icon != null and
+		hammer_long_icon.resource_path.ends_with("judge_hammer_long.png"),
+		"judge hammer long form stats and icon at 30 kills", failures)
 	GameState.monsters_killed_run = 0
 	GameState.story_flags.erase("bad_ending_unlocked")
 	var bad_unlock_fired := false
@@ -1147,6 +1156,17 @@ func _ready() -> void:
 		_check(inst.item_fx._parts.size() > fx_before, "items: burst spawns fx parts (%d -> %d)" % [fx_before, inst.item_fx._parts.size()], failures)
 		inst.item_fx.clear()
 		_check(inst.item_fx._parts.is_empty(), "items: clear() empties fx parts", failures)
+		var hammer_kills_before_fx := GameState.monsters_killed_run
+		var hammer_attacks: Array[String] = []
+		for kill_count in [0, 12, 30]:
+			GameState.monsters_killed_run = kill_count
+			inst.item_fx.clear()
+			inst.item_fx.burst("judge_hammer", inst.player.position, inst.player.position + Vector2(40.0, 0.0))
+			hammer_attacks.append(String(inst.item_fx._parts[1].get("k", "")) if inst.item_fx._parts.size() > 1 else "")
+		_check(hammer_attacks == ["thrust", "slash", "chop"],
+			"judge blade attacks change from thrust to one-hand slash to two-hand chop (%s)" % str(hammer_attacks), failures)
+		GameState.monsters_killed_run = hammer_kills_before_fx
+		inst.item_fx.clear()
 
 	GameState.run_state = GameState.RunState.EXPLORING
 	GameState.inventory.clear()
@@ -1339,6 +1359,9 @@ func _ready() -> void:
 		"res://art/sprites/monsters/impostor_04_walk_front.png",
 		"res://art/sprites/pyramid_head/pyramid_head_walk_front.png",
 		"res://art/ui/icons/judge_hammer.png",
+		"res://art/ui/icons/judge_hammer_short.png",
+		"res://art/ui/icons/judge_hammer_mid.png",
+		"res://art/ui/icons/judge_hammer_long.png",
 		"res://art/ui/icons/mutation_stabilizer.png",
 	]:
 		_check(ResourceLoader.exists(path), "new model resource exists: %s" % path, failures)

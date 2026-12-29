@@ -57,6 +57,11 @@ MIMIC_SOURCE = "紫红宝箱怪四向行走图-2.png"
 PYRAMID_SOURCE = "三角头四方向图.png"
 PLAYER_PORTRAIT_SOURCE = "回望教室的少年-2.png"
 MUTATION_STABILIZER_SOURCE = "胸挂式突变稳定器三视图.png"
+JUDGE_HAMMER_SOURCES = {
+    "short": "断罪钉锤 短 道具素材.png",
+    "mid": "断罪钉锤 中 道具素材.png",
+    "long": "断罪钉锤 长 道具素材.png",
+}
 
 
 def erase_connected_background(image: Image.Image) -> Image.Image:
@@ -181,6 +186,22 @@ def make_mutation_stabilizer_icon() -> None:
     frame_to_canvas(front.crop(bbox), 64, 0.90).save(ICON_OUT / "mutation_stabilizer.png")
 
 
+def make_judge_hammer_icons() -> None:
+    """Extract the front view from each supplied three-view hammer sheet."""
+    ICON_OUT.mkdir(parents=True, exist_ok=True)
+    for stage, filename in JUDGE_HAMMER_SOURCES.items():
+        source = Image.open(ITEM_ROOT / filename).convert("RGBA")
+        front = source.crop((0, 0, source.width // 3, source.height))
+        front = erase_connected_background(front)
+        bbox = front.getchannel("A").getbbox()
+        if bbox is None:
+            raise ValueError(f"judge hammer {stage} front view is empty")
+        icon = frame_to_canvas(front.crop(bbox), 64, 0.90)
+        icon.save(ICON_OUT / f"judge_hammer_{stage}.png")
+        if stage == "short":
+            icon.save(ICON_OUT / "judge_hammer.png")
+
+
 def main() -> None:
     if not NPC_ROOT.is_dir() or not MONSTER_ROOT.is_dir():
         raise SystemExit("supplied model folders are missing")
@@ -220,6 +241,7 @@ def main() -> None:
     source_strip(PYRAMID_ROOT / PYRAMID_SOURCE, PYRAMID_OUT, "pyramid_head", size=96)
     make_portraits()
     make_mutation_stabilizer_icon()
+    make_judge_hammer_icons()
     # Remove import sidecars whose source PNGs were intentionally retired above.
     for output_dir in (NPC_OUT, MONSTER_OUT, PYRAMID_OUT, PORTRAIT_OUT):
         for sidecar in output_dir.glob("*.png.import"):
