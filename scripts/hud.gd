@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 signal skip_pressed
+signal quick_item_requested(slot_index: int)
 
 var study_bar: ProgressBar
 var study_label: Label
@@ -919,6 +920,7 @@ func _refresh_inventory() -> void:
 
 		# C5：悬停 0.4 秒后显示名称/描述；空格和未解锁格也给一句说明
 		_ignore_mouse_recursive(slot)
+		slot.gui_input.connect(_on_hotbar_slot_gui_input.bind(i))
 		var tip_text := ""
 		if _slot_items[i] != "":
 			var d_tip: Dictionary = GameState.get_item_def(_slot_items[i])
@@ -930,8 +932,10 @@ func _refresh_inventory() -> void:
 					GameState.judge_hammer_stage_name(), GameState.judge_hammer_range(),
 					GameState.judge_hammer_cooldown_for_stage(), GameState.JUDGE_HAMMER_STAGE_KILLS[0],
 					GameState.MONSTER_KILLS_FOR_BAD_ENDING]
+			if i == 0:
+				tip_text += "\n快捷键：Q（主攻击）"
 		else:
-			tip_text = "空格\n使用道具后自动填入"
+			tip_text = "点击使用这个快捷栏道具"
 		bind_tooltip(slot, func() -> String: return tip_text)
 
 ## A8 拾取反馈：图标从地面飞到它所在的背包槽，落位时槽位闪一下。
@@ -999,11 +1003,16 @@ func active_fly_count() -> int:
 	return _fly_count
 
 func _slot_key(i: int) -> String:
-	match i:
-		0: return "R"
-		1: return "T"
-		2: return "Y"
-	return "?"
+	return "Q" if i == 0 else "鼠标"
+
+func _on_hotbar_slot_gui_input(event: InputEvent, slot_index: int) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var mouse_event := event as InputEventMouseButton
+	if mouse_event.button_index != MOUSE_BUTTON_LEFT or not mouse_event.pressed:
+		return
+	get_viewport().set_input_as_handled()
+	quick_item_requested.emit(slot_index)
 
 func set_prompt(text: String) -> void:
 	if prompt_label == null or prompt_chip == null:

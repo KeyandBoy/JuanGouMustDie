@@ -361,6 +361,7 @@ func _build_world() -> void:
 	breath.name = "Breath"
 	add_child(breath)
 	hud.skip_pressed.connect(_on_skip_tutorial)
+	hud.quick_item_requested.connect(_use_item)
 	quiz = load("res://scripts/quiz_ui.gd").new()
 	add_child(quiz)
 
@@ -2815,7 +2816,7 @@ func _update_lingering_items(delta: float) -> void:
 			smoke_cloud = Vector2.INF
 
 func _use_item(index: int) -> void:
-	if GameState.run_state != GameState.RunState.EXPLORING or _modal_open():
+	if GameState.run_state != GameState.RunState.EXPLORING or _modal_open() or (quiz != null and quiz.is_open):
 		return
 	if index < 0:
 		return
@@ -3004,21 +3005,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_inventory()
 			get_viewport().set_input_as_handled()
 			return
-		if kc == KEY_M:
-			if not _modal_open() and quiz != null and not quiz.is_open:
-				_toggle_minimap()
-			get_viewport().set_input_as_handled()
-			return
-		if kc == KEY_R:
-			_use_item(0)
-			get_viewport().set_input_as_handled()
-			return
-		if kc == KEY_T:
-			_use_item(1)
-			get_viewport().set_input_as_handled()
-			return
-		if kc == KEY_Y:
-			_use_item(2)
+		var item_slot := _hotbar_index_for_key(kc)
+		if item_slot >= 0:
+			if quiz == null or not quiz.is_open:
+				_use_item(item_slot)
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("study"):
@@ -3034,6 +3024,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_stand_up()
 		elif not quiz.visible:
 			_show_pause_menu()
+
+func _hotbar_index_for_key(keycode: int) -> int:
+	return 0 if keycode == KEY_Q else -1
 
 ## 暂停菜单：世界冻结 + 画面暗化，只做“继续 / 设置 / 操作说明 / 返回主菜单”。
 ## 返回主菜单会二次确认并自动保存；答题中的 ESC 由 quiz_ui 处理为起身，不进这里。

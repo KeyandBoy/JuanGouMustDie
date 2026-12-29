@@ -65,5 +65,5 @@ static func level_tip(level: int) -> DialogueData:
 static func tutorial() -> DialogueData:
 	return make("tutorial", [
 		{"speaker": "系统", "text": "WASD 移动，Shift 冲刺，F 学习/答题，E 开门。"},
-		{"speaker": "系统", "text": "R/T/Y 使用背包道具，ESC 暂停。活下去，然后往上爬。"},
+		{"speaker": "系统", "text": "Q 发动主攻击；其他道具点击快捷栏使用。ESC 暂停。活下去，然后往上爬。"},
 	])

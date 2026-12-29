@@ -455,6 +455,18 @@ func _ready() -> void:
 		"dash energy fully recharges in 5.5 seconds", failures)
 	_check(inst.hud != null, "hud spawned", failures)
 	_check(inst.quiz != null, "quiz spawned", failures)
+	_check(inst._hotbar_index_for_key(KEY_Q) == 0 and
+		inst._hotbar_index_for_key(KEY_R) == -1 and inst._hotbar_index_for_key(KEY_T) == -1,
+		"controls: Q is the only dedicated item key", failures)
+	var clicked_hotbar: Array[int] = []
+	var hotbar_click_callback := func(slot_index: int) -> void: clicked_hotbar.append(slot_index)
+	inst.hud.quick_item_requested.connect(hotbar_click_callback)
+	var hotbar_click := InputEventMouseButton.new()
+	hotbar_click.button_index = MOUSE_BUTTON_LEFT
+	hotbar_click.pressed = true
+	inst.hud._on_hotbar_slot_gui_input(hotbar_click, 2)
+	inst.hud.quick_item_requested.disconnect(hotbar_click_callback)
+	_check(clicked_hotbar == [2], "controls: mouse click activates selected hotbar slot", failures)
 
 	inst._start_level(3)
 	await get_tree().process_frame
