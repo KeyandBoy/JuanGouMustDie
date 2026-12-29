@@ -150,6 +150,9 @@ var mark_drift_timer := 0.0
 var fog: Node2D
 var tyrant: Node2D = null
 var tyrant_spawned := false
+var pyramid_head: Node2D = null
+var pyramid_head_spawned := false
+var pyramid_head_script := preload("res://scripts/pyramid_head.gd")
 var breath
 const BreathScript := preload("res://scripts/breath.gd")
 const CONTAM_DESAT_SHADER := preload("res://shaders/contam_desat.gdshader")
@@ -822,12 +825,16 @@ func _setup_level(p_spawn_random := false) -> void:
 		item_fx.clear()
 	tyrant_spawned = false
 	tyrant = null
+	pyramid_head_spawned = false
+	pyramid_head = null
 	if clear_layer != null and is_instance_valid(clear_layer):
 		_pop_modal(clear_layer)
 		clear_layer = null
 	if quiz != null and quiz.is_open:
 		quiz.close()
 	for n in get_tree().get_nodes_in_group("tyrants"):
+		n.queue_free()
+	for n in get_tree().get_nodes_in_group("pyramid_heads"):
 		n.queue_free()
 	for n in get_tree().get_nodes_in_group("students"):
 		n.queue_free()
@@ -989,9 +996,11 @@ func _spawn_students() -> void:
 			7:
 				chosen = ["slime", "skeleton", "zombie"]
 			8:
-				chosen = ["slime", "skeleton", "puppet", "grotesque"]
+				chosen = ["slime", "skeleton", "puppet", "impostor"]
 			9:
-				chosen = ["slime", "zombie", "puppet", "minotaur"]
+				chosen = ["slime", "zombie", "puppet", "impostor"]
+			10:
+				chosen = ["slime", "zombie", "minotaur", "impostor"]
 			_:
 				chosen = []
 		for k in chosen.size():
@@ -1018,8 +1027,9 @@ func _spawn_bodies(roles: Array[String]) -> void:
 		circle.radius = 11.0
 		shape.shape = circle
 		student.add_child(shape)
-		student.monster_variant = randi_range(1, 20)
-		student.slime_variant = randi_range(1, 15)
+		student.monster_variant = randi_range(1, student_scene.MONSTER_PACK_COUNT)
+		student.slime_variant = randi_range(1, student_scene.SLIME_COUNT)
+		student.impostor_variant = randi_range(1, 4)
 		student.set_role(roles[i])
 		student.position = spots[i] if i < spots.size() else map.exit_pos
 		add_child(student)
@@ -1070,7 +1080,7 @@ func _spawn_mimics() -> void:
 		circle.radius = 11.0
 		shape.shape = circle
 		mon.add_child(shape)
-		mon.mimic_variant = randi_range(1, 4)
+		mon.mimic_variant = randi_range(1, student_scene.MIMIC_COUNT)
 		mon.set_role("mimic")
 		mon.position = mimic_spots[k]
 		add_child(mon)
@@ -1271,6 +1281,7 @@ func _process(delta: float) -> void:
 	GameState.level_time += delta
 	GameState.play_time += delta
 	GameState.tick_effects(delta)
+	GameState.judge_hammer_cooldown = maxf(0.0, GameState.judge_hammer_cooldown - delta)
 	if quiz.is_open and not study_paused:
 		GameState.quiz_time += delta
 	if GameState.intel_reveal_timer > 0.0:
@@ -1864,8 +1875,12 @@ func _punish_effect(by: Node2D, tyrant_impact := false) -> void:
 	headline.add_theme_color_override("font_color", Color(0.92, 0.34, 0.34))
 	headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(headline)
-	var source := "暴君近身冲撞    ·    眩晕 1.5 秒" if tyrant_impact else (
-		"暴君锁定了你" if by != null and is_instance_valid(by) and by.is_in_group("tyrants") else "巡查者发现了你")
+	var from_pyramid := by != null and is_instance_valid(by) and by.is_in_group("pyramid_heads")
+	var source := (
+		"三角头重击    ·    眩晕 1.2 秒" if from_pyramid else "暴君近身冲撞    ·    眩晕 1.5 秒"
+	) if tyrant_impact else (
+		"三角头锁定了你" if from_pyramid else (
+			"暴君锁定了你" if by != null and is_instance_valid(by) and by.is_in_group("tyrants") else "巡查者发现了你"))
 	var detail := Label.new()
 	detail.text = source if tyrant_impact else "%s    ·    警告 +1    ·    理智 -6" % source
 	detail.add_theme_font_size_override("font_size", 14)
@@ -1931,6 +1946,10 @@ func _on_player_caught(by: Node2D) -> void:
 		hud.toast("被卷狗抓住！警告 %d/%d，空虚值 -6" % [GameState.warnings, GameState.max_warnings])
 
 func _maybe_spawn_tyrant() -> void:
+	if GameState.world == 2:
+		if GameState.level >= 8:
+			_maybe_spawn_pyramid_head()
+		return
 	if GameState.level < 4 or tyrant_spawned or clear_started:
 		return
 	if GameState.study < GameState.study_goal * 0.5:
@@ -1941,6 +1960,57 @@ func _maybe_spawn_tyrant() -> void:
 		_start_tyrant_intro()
 		return
 	_spawn_tyrant(1.5)
+	if GameState.level == 5:
+		_spawn_pyramid_head(2.4)
+
+func _spawn_pyramid_head(idle: float = 2.0) -> Node2D:
+	if pyramid_head_spawned:
+		return pyramid_head
+	pyramid_head_spawned = true
+	var pos := _far_spawn_point(280.0)
+	if map.boss_room_index >= 0 and map.boss_room_index < map.rooms.size():
+		var boss_pos: Vector2 = map._walkable_center(map.rooms[map.boss_room_index], map.boss_room_index)
+		if boss_pos.distance_to(player.position) >= 180.0:
+			pos = boss_pos
+	pyramid_head = pyramid_head_script.new()
+	pyramid_head.position = pos
+	add_child(pyramid_head)
+	pyramid_head.setup(map, player, idle)
+	AudioManager.play_lock_on()
+	pyramid_head.hit_player.connect(_on_pyramid_head_hit)
+	pyramid_head.defeated.connect(func(world_pos: Vector2) -> void:
+		on_pyramid_head_defeated(world_pos)
+	)
+	GameState.tyrant_active = true
+	if GameState.world == 1 and GameState.level == 5 and tyrant != null and is_instance_valid(tyrant):
+		_crush_tyrant_with_pyramid_head(tyrant)
+	if is_instance_valid(fog) and fog.has_method("set_tyrant_active"):
+		fog.set_tyrant_active(true, GameState.level)
+	return pyramid_head
+
+func _maybe_spawn_pyramid_head() -> void:
+	if pyramid_head_spawned or clear_started or GameState.study < GameState.study_goal * 0.52:
+		return
+	_spawn_pyramid_head(2.0)
+
+func _crush_tyrant_with_pyramid_head(old_tyrant: Node2D) -> void:
+	await get_tree().create_timer(1.5).timeout
+	if is_instance_valid(old_tyrant):
+		old_tyrant.queue_free()
+	tyrant = null
+	GameState.tyrant_active = is_instance_valid(pyramid_head)
+	hud.toast("三角头从黑暗中现身，暴君被它击退了！")
+	Fx.shake(self, 3)
+
+func _on_pyramid_head_hit() -> void:
+	if breath != null:
+		breath.notify_hurt()
+	AudioManager.play_caught("dragged")
+	if quiz.is_open:
+		quiz.close()
+	_stop_study()
+	hud.toast("三角头逼近！眩晕 1.2 秒，快拉开距离！")
+	_punish_effect(pyramid_head, true)
 
 func _spawn_tyrant(idle: float, forced_pos := Vector2.INF) -> Node2D:
 	if tyrant_spawned and tyrant != null and is_instance_valid(tyrant):
@@ -2215,10 +2285,16 @@ func _start_tyrant_intro() -> void:
 	SaveManager.save_run()
 	hud.toast("暴君登场！它甩开了你，正在环视——快跑！")
 	AudioManager.kick()
+	if GameState.world == 1 and GameState.level == 5:
+		_spawn_pyramid_head(2.4)
 
 func _on_level_cleared() -> void:
 	if clear_started or end_panel_shown:
 		return
+	# 10F's clear is the encounter resolution: the player escapes the trap and
+	# defeats Pyramid Head; its active weapon is the guaranteed story drop.
+	if GameState.world == 2 and GameState.level == 10 and is_instance_valid(pyramid_head):
+		pyramid_head.defeat()
 	clear_started = true
 	end_panel_shown = true
 	GameState.run_state = GameState.RunState.CLEARED
@@ -2736,6 +2812,9 @@ func _use_item(index: int) -> void:
 	var id: String = GameState.inventory_item_id(index)
 	var def: Dictionary = GameState.get_item_def(id)
 	var fx: Vector2 = player.position
+	if id == "judge_hammer":
+		_use_judge_hammer(index)
+		return
 	match id:
 		"coffee":
 			player.apply_speed_buff(1.4, 8.0)
@@ -2846,6 +2925,55 @@ func _use_item(index: int) -> void:
 			hud.toast("耳塞：本关翻书声减半（土锹等杂音不受影响）")
 		_:
 			hud.toast("这个道具暂时用不了")
+
+func _use_judge_hammer(_index: int) -> void:
+	if GameState.judge_hammer_cooldown > 0.0:
+		hud.toast("断罪钉锤还在冷却：%.1f 秒" % GameState.judge_hammer_cooldown)
+		return
+	var target: Node2D = null
+	var nearest := 84.0
+	for enemy in get_tree().get_nodes_in_group("students"):
+		if not is_instance_valid(enemy) or not enemy.has_method("is_monster_role") or not enemy.is_monster_role():
+			continue
+		var distance: float = player.global_position.distance_to(enemy.global_position)
+		if distance > nearest or not map.vision_clear(player.global_position, enemy.global_position):
+			continue
+		nearest = distance
+		target = enemy
+	if target == null:
+		hud.toast("附近没有能被断罪钉锤击中的怪物")
+		return
+	GameState.judge_hammer_cooldown = GameState.JUDGE_HAMMER_COOLDOWN
+	item_fx.burst("judge_hammer", player.position, target.position)
+	Fx.shake(self, 1)
+	var killed: bool = bool(target.receive_hammer_hit())
+	if killed:
+		if GameState.monsters_killed_run >= GameState.MONSTER_KILLS_FOR_BAD_ENDING:
+			if GameState.monsters_killed_run == GameState.MONSTER_KILLS_FOR_BAD_ENDING:
+				SaveManager.save_run()
+			hud.toast("怪物已击杀 · 坏结局解锁")
+		else:
+			hud.toast("怪物已击杀（本局 %d / %d）" % [GameState.monsters_killed_run, GameState.MONSTER_KILLS_FOR_BAD_ENDING])
+	else:
+		hud.toast("断罪钉锤命中（%d / %d）" % [target.weapon_hits, target.hammer_hits_to_kill()])
+
+## 三角头被击败时由 Boss 节点调用；本局只掉落一次，普通随机掉落不会生成该道具。
+func on_pyramid_head_defeated(world_pos: Vector2) -> void:
+	GameState.tyrant_active = false
+	if is_instance_valid(fog) and fog.has_method("set_tyrant_active"):
+		fog.set_tyrant_active(false, GameState.level)
+	if GameState.practice_mode:
+		return
+	if bool(GameState.story_flags.get("judge_hammer_dropped_run", false)):
+		return
+	GameState.story_flags["judge_hammer_dropped_run"] = true
+	var def: Dictionary = GameState.get_item_def("judge_hammer")
+	var pickup = item_spawn_script.new()
+	pickup.setup("judge_hammer", def.get("color", Color.WHITE))
+	pickup.position = world_pos
+	pickup.picked.connect(_on_item_picked)
+	pickup.full.connect(_on_item_full)
+	add_child(pickup)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if transitioning or cutscene_active or GameState.cutscene_active:
@@ -3165,12 +3293,49 @@ func _show_archive_menu() -> void:
 			menu_layer = null
 		_play_intro(true))
 	vbox.add_child(intro_btn)
-	var ending_btn := _menu_button("结局回看", UiTheme.COL_ORANGE, false, func() -> void: pass)
-	ending_btn.disabled = true
-	ending_btn.text = "结局回看（通关后解锁）" if not GameState.game_cleared else "结局回看（尚未接入）"
+	var bad_ending_ready := GameState.bad_ending_unlocked()
+	var ending_btn := _menu_button("结局回看", UiTheme.COL_ORANGE, false, func() -> void:
+		if bad_ending_ready:
+			_show_bad_ending_recap()
+	)
+	ending_btn.disabled = not bad_ending_ready
+	ending_btn.text = "坏结局：怪物猎手" if bad_ending_ready else "坏结局（击杀 30 只怪物解锁）"
 	vbox.add_child(ending_btn)
 	var close_btn := _menu_button("关闭", UiTheme.COL_CYAN, false, close_archive)
 	vbox.add_child(close_btn)
+
+func _show_bad_ending_recap() -> void:
+	var layer := CanvasLayer.new()
+	layer.set_meta("bad_ending_recap", true)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_push_modal(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.82)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.apply(center)
+	layer.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(440, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "坏结局 · 怪物猎手"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", UiTheme.COL_ORANGE)
+	box.add_child(title)
+	var body := Label.new()
+	body.text = "你用断罪钉锤猎杀了太多怪物。\n走廊终于安静下来，门后的东西却开始模仿你的脚步。"
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(body)
+	var close := _menu_button("返回", UiTheme.COL_CYAN, false, func() -> void: _pop_modal(layer))
+	box.add_child(close)
 
 func _show_shop() -> void:
 	for m in modal_stack:

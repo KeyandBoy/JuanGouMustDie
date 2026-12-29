@@ -64,7 +64,10 @@ const ITEM_RARITY := {
 	"coffee": "common", "bread": "common", "smoke": "rare", "chair": "rare",
 	"stink": "common", "portal": "legendary", "shovel": "epic", "lamp": "rare",
 	"notes": "epic", "shoes": "epic", "stopwatch": "rare", "intel": "epic", "ears": "rare",
+	"judge_hammer": "legendary",
 }
+const MONSTER_KILLS_FOR_BAD_ENDING := 30
+const JUDGE_HAMMER_COOLDOWN := 12.0
 const STAR_BASE := 45.0
 const STAR_PER_GOAL := 15.0
 const MAX_STARS_PER_LEVEL := 3
@@ -99,6 +102,7 @@ const ITEM_DEFS := {
 	"stopwatch": {"name": "秒表", "desc": "本关冲刺能量恢复 +20%", "color": Color(0.72, 0.74, 0.78)},
 	"intel": {"name": "巡查情报", "desc": "12 秒内显示巡查者位置与路线", "color": Color(0.86, 0.36, 0.62)},
 	"ears": {"name": "耳塞", "desc": "本关学习/答题的翻书声更小", "color": Color(0.80, 0.82, 0.90)},
+	"judge_hammer": {"name": "断罪钉锤", "desc": "主动技能：攻击最近的近身怪物；冷却 12 秒。怪物会在本局累计受击后被击杀。", "color": Color(0.72, 0.66, 0.56), "drop_pool": false, "kind": "active"},
 }
 ## 常驻装备与消耗品分表：装备只从星星商店购买，不进消耗品背包或关卡掉落。
 const EQUIPMENT_DEFS := {
@@ -187,6 +191,8 @@ var max_cleared_level := 1
 
 var inventory: Array[Dictionary] = []
 var _item_def_cache: Dictionary = {}
+var monsters_killed_run := 0
+var judge_hammer_cooldown := 0.0
 var tyrant_intro_seen := false
 var tyrant_active := false
 var cutscene_active := false
@@ -308,7 +314,7 @@ func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"])
 	subjects = p_subjects
 	practice_mode = false
 	for k in story_flags.keys():
-		if String(k).begins_with("dlg_lv_"):
+		if String(k).begins_with("dlg_lv_") or String(k) == "judge_hammer_dropped_run":
 			story_flags.erase(k)
 	set_level(1)
 	study = 0.0
@@ -322,6 +328,8 @@ func start_run(p_grade: String = "junior", p_subjects: Array[String] = ["math"])
 	quiz_correct = 0
 	seed_value = randi()
 	inventory.clear()
+	monsters_killed_run = 0
+	judge_hammer_cooldown = 0.0
 	abilities.clear()
 	items.clear()
 	active_effects.clear()
@@ -366,6 +374,8 @@ func reset_profile() -> void:
 	questions_answered = 0
 	quiz_correct = 0
 	inventory.clear()
+	monsters_killed_run = 0
+	judge_hammer_cooldown = 0.0
 	items.clear()
 	abilities.clear()
 	active_effects.clear()
@@ -397,7 +407,10 @@ func begin_next_level() -> void:
 	correct_streak = 0
 	questions_answered = 0
 	quiz_correct = 0
+	var carried_hammer := inventory_find("judge_hammer") >= 0
 	inventory.clear()
+	if carried_hammer:
+		inventory.append({"id": "judge_hammer", "count": 1})
 	abilities.clear()
 	items.clear()
 	active_effects.clear()
@@ -724,12 +737,36 @@ func pick_loot(rng: RandomNumberGenerator = null) -> String:
 	var rarity := roll_rarity(rng)
 	var pool: Array[String] = []
 	for id in ITEM_RARITY.keys():
-		if String(ITEM_RARITY[id]) == rarity and ITEM_DEFS.has(id):
+		if String(ITEM_RARITY[id]) == rarity and ITEM_DEFS.has(id) and bool(ITEM_DEFS[id].get("drop_pool", true)):
 			pool.append(String(id))
 	if pool.is_empty():
 		pool.append("coffee")
 	var idx: int = rng.randi_range(0, pool.size() - 1) if rng != null else randi_range(0, pool.size() - 1)
 	return pool[idx]
+
+func monster_kill_required(role_name: String) -> int:
+	match role_name:
+		"slime", "mimic":
+			return 1
+		"skeleton", "zombie":
+			return 2
+		"puppet", "grotesque", "impostor":
+			return 3
+		"minotaur":
+			return 4
+	return 0
+
+func record_monster_kill(_role_name: String) -> bool:
+	if practice_mode:
+		return false
+	monsters_killed_run += 1
+	if monsters_killed_run >= MONSTER_KILLS_FOR_BAD_ENDING and not bool(story_flags.get("bad_ending_unlocked", false)):
+		story_flags["bad_ending_unlocked"] = true
+		return true
+	return false
+
+func bad_ending_unlocked() -> bool:
+	return bool(story_flags.get("bad_ending_unlocked", false))
 
 
 ## G11：加残页；每满 5 张自动换 1 个提示符，返回本次换到的提示符数量。

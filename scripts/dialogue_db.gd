@@ -4,14 +4,15 @@ extends RefCounted
 ## 说话人 -> 对话头像；主角使用新版立绘裁切，其余角色沿用像素头像。
 ## 新增可对话角色时在这里登记；条目自带 portrait 时以条目为准。
 const PORTRAITS := {
-	"主角": preload("res://art/portraits/player_gpt_v2.png"),
-	"我": preload("res://art/portraits/player_gpt_v2.png"),
-	"卷狗": preload("res://art/portraits/juan_head.png"),
-	"同桌": preload("res://art/portraits/student_head.png"),
-	"学生": preload("res://art/portraits/student_head.png"),
-	"老师": preload("res://art/portraits/teacher_head.png"),
-	"保安": preload("res://art/portraits/guard_head.png"),
-	"暴君": preload("res://art/portraits/tyrant_head.png"),
+	"主角": preload("res://art/portraits/player_gpt_v3.png"),
+	"我": preload("res://art/portraits/player_gpt_v3.png"),
+	"卷狗": preload("res://art/portraits/juan_gpt.png"),
+	"同桌": preload("res://art/portraits/student_gpt.png"),
+	"学生": preload("res://art/portraits/student_gpt.png"),
+	"老师": preload("res://art/portraits/teacher_gpt.png"),
+	"保安": preload("res://art/portraits/guard_gpt.png"),
+	"暴君": preload("res://art/portraits/tyrant_gpt.png"),
+	"三角头": preload("res://art/portraits/pyramid_head.png"),
 }
 
 static func _line(speaker: String, text: String, flag: String = "") -> DialogueLine:

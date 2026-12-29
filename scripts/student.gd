@@ -4,31 +4,31 @@ const ShadowScript := preload("res://scripts/shadow.gd")
 const EyeGlowScript := preload("res://scripts/eye_glow.gd")
 
 # 角色贴图：由 tools/chargen_compose.py 从 CharGen(LPC) 素材合成
-# 每个角色 4 方向行走条带（64x64 x 8 帧），顺序：front / back / left / right
+# 用户提供的 NPC/怪物均为四方向 4 帧条带，顺序：front / back / left / right
 const ROLE_TEX := {
 	"juan": [
-		preload("res://art/sprites/lpc/juan_walk_front.png"),
-		preload("res://art/sprites/lpc/juan_walk_back.png"),
-		preload("res://art/sprites/lpc/juan_walk_left.png"),
-		preload("res://art/sprites/lpc/juan_walk_right.png"),
+		preload("res://art/sprites/npc/juan_walk_front.png"),
+		preload("res://art/sprites/npc/juan_walk_back.png"),
+		preload("res://art/sprites/npc/juan_walk_left.png"),
+		preload("res://art/sprites/npc/juan_walk_right.png"),
 	],
 	"student": [
-		preload("res://art/sprites/lpc/student_walk_front.png"),
-		preload("res://art/sprites/lpc/student_walk_back.png"),
-		preload("res://art/sprites/lpc/student_walk_left.png"),
-		preload("res://art/sprites/lpc/student_walk_right.png"),
+		preload("res://art/sprites/npc/student_walk_front.png"),
+		preload("res://art/sprites/npc/student_walk_back.png"),
+		preload("res://art/sprites/npc/student_walk_left.png"),
+		preload("res://art/sprites/npc/student_walk_right.png"),
 	],
 	"teacher": [
-		preload("res://art/sprites/lpc/teacher_walk_front.png"),
-		preload("res://art/sprites/lpc/teacher_walk_back.png"),
-		preload("res://art/sprites/lpc/teacher_walk_left.png"),
-		preload("res://art/sprites/lpc/teacher_walk_right.png"),
+		preload("res://art/sprites/npc/teacher_walk_front.png"),
+		preload("res://art/sprites/npc/teacher_walk_back.png"),
+		preload("res://art/sprites/npc/teacher_walk_left.png"),
+		preload("res://art/sprites/npc/teacher_walk_right.png"),
 	],
 	"guard": [
-		preload("res://art/sprites/lpc/guard_walk_front.png"),
-		preload("res://art/sprites/lpc/guard_walk_back.png"),
-		preload("res://art/sprites/lpc/guard_walk_left.png"),
-		preload("res://art/sprites/lpc/guard_walk_right.png"),
+		preload("res://art/sprites/npc/guard_walk_front.png"),
+		preload("res://art/sprites/npc/guard_walk_back.png"),
+		preload("res://art/sprites/npc/guard_walk_left.png"),
+		preload("res://art/sprites/npc/guard_walk_right.png"),
 	],
 	# 怪物（tools/monster_dirs.py 从单张正面图生成 4 方向 × 4 帧）
 	"skeleton": [
@@ -62,16 +62,17 @@ const ROLE_TEX := {
 	# 4 只宝箱怪（伪装成储物箱，运行时按 mimic_variant 载入）
 	"mimic": [],
 }
-const MONSTER_PACK_COUNT := 20
-const SLIME_COUNT := 15
-const MIMIC_COUNT := 4
+const MONSTER_PACK_COUNT := 11
+const SLIME_COUNT := 5
+const MIMIC_COUNT := 1
 ## 每个角色的条带帧数（学生 8 帧，怪物 4 帧）
 const ROLE_FRAMES := {
-	"skeleton": 4, "zombie": 4, "puppet": 4, "minotaur": 4, "grotesque": 4, "slime": 4, "mimic": 4,
+	"juan": 4, "student": 4, "teacher": 4, "guard": 4,
+	"skeleton": 4, "zombie": 4, "puppet": 4, "minotaur": 4, "grotesque": 4, "slime": 4, "mimic": 4, "impostor": 4,
 }
 ## 每个角色的绘制缩放（怪物体型差异）
 const ROLE_SCALE := {
-	"skeleton": 0.72, "zombie": 0.86, "puppet": 0.74, "minotaur": 0.95, "grotesque": 0.62, "slime": 1.35, "mimic": 0.78,
+	"skeleton": 0.82, "zombie": 0.86, "puppet": 0.82, "minotaur": 1.05, "grotesque": 0.84, "slime": 1.15, "mimic": 0.92, "impostor": 0.84,
 }
 ## 每个角色相对基础值的速度 / 视野 / 抓人半径倍率。
 ## 第一层的人也有性格差异：普通同学最好躲，卷狗听得见，老师视野宽，保安跑得快但视锥窄。
@@ -87,6 +88,7 @@ const ROLE_STATS := {
 	"grotesque": {"speed": 0.92, "vision": 1.10, "catch": 1.1},
 	"slime":    {"speed": 0.75, "vision": 0.95, "catch": 0.9},
 	"mimic":    {"speed": 1.05, "vision": 1.00, "catch": 1.2},
+	"impostor": {"speed": 1.02, "vision": 1.12, "catch": 1.15, "hear": 1.25},
 }
 const WALK_FRAMES := 8
 const WALK_FPS := 9.5
@@ -104,15 +106,19 @@ var role := "juan"
 var sprite: Sprite2D
 var shadow
 var eye: PointLight2D
-## grotesque 角色用：1..20 选一只随机怪物
+## grotesque 角色用：1..11 选一只用户提供的怪物
 var monster_variant := 1
 var _pack_tex := {}
-## slime 角色用：1..15 选一只史莱姆
+## slime 角色用：1..5 选一种颜色
 var slime_variant := 1
 var _slime_tex := {}
-## mimic 角色用：1..4 选一只宝箱怪
+## mimic 角色用：1..1 选一只宝箱怪
 var mimic_variant := 1
 var _mimic_tex := {}
+## 伪人素材包内含四种形态，每种均为四方向四帧。
+var impostor_variant := 1
+var _impostor_tex := {}
+var weapon_hits := 0
 ## 宝箱怪被惊动后：即使玩家还没答题/报警，也会直接进入追击
 var provoked := false
 var bob_time := 0.0
@@ -173,10 +179,11 @@ func _ready() -> void:
 	_apply_role_visuals()
 
 func set_role(p_role: String) -> void:
-	if p_role in ROLE_TEX:
+	if p_role in ROLE_TEX or p_role == "impostor":
 		role = p_role
 	else:
 		role = "student"
+	weapon_hits = 0
 	_apply_role_visuals()
 
 ## 角色外观：贴图 / 缩放 / 影子大小与落点 / 红眼高度，都按角色重新算一次。
@@ -209,20 +216,22 @@ func _textures() -> Array:
 		return _slime_textures()
 	if role == "mimic":
 		return _mimic_textures()
+	if role == "impostor":
+		return _impostor_textures()
 	return ROLE_TEX.get(role, ROLE_TEX["juan"])
 
-## 20 只随机怪物：按 monster_variant 惰性载入（每只 4 方向条带）。
+## 11 只随机怪物：按 monster_variant 惰性载入（每只 4 方向条带）。
 func _grotesque_textures() -> Array:
 	var idx := clampi(monster_variant, 1, MONSTER_PACK_COUNT)
 	if _pack_tex.has(idx):
 		return _pack_tex[idx]
 	var arr: Array = []
 	for d in ["front", "back", "left", "right"]:
-		arr.append(load("res://art/sprites/monsters/pack_%02d_walk_%s.png" % [idx, d]))
+		arr.append(load("res://art/sprites/monsters/grotesque_%02d_walk_%s.png" % [idx, d]))
 	_pack_tex[idx] = arr
 	return arr
 
-## 15 只史莱姆：5 色 × 3 形态，按 slime_variant 惰性载入。
+## 5 色史莱姆：按 slime_variant 惰性载入。
 func _slime_textures() -> Array:
 	var idx := clampi(slime_variant, 1, SLIME_COUNT)
 	if _slime_tex.has(idx):
@@ -233,7 +242,17 @@ func _slime_textures() -> Array:
 	_slime_tex[idx] = arr
 	return arr
 
-## 4 只宝箱怪：按 mimic_variant 惰性载入。
+func _impostor_textures() -> Array:
+	var idx := clampi(impostor_variant, 1, 4)
+	if _impostor_tex.has(idx):
+		return _impostor_tex[idx]
+	var arr: Array = []
+	for d in ["front", "back", "left", "right"]:
+		arr.append(load("res://art/sprites/monsters/impostor_%02d_walk_%s.png" % [idx, d]))
+	_impostor_tex[idx] = arr
+	return arr
+
+## 1 只宝箱怪：按 mimic_variant 惰性载入。
 func _mimic_textures() -> Array:
 	var idx := clampi(mimic_variant, 1, MIMIC_COUNT)
 	if _mimic_tex.has(idx):
@@ -243,6 +262,29 @@ func _mimic_textures() -> Array:
 		arr.append(load("res://art/sprites/monsters/mimic_%02d_walk_%s.png" % [idx, d]))
 	_mimic_tex[idx] = arr
 	return arr
+
+func is_monster_role() -> bool:
+	return role in ["skeleton", "zombie", "puppet", "minotaur", "grotesque", "slime", "mimic", "impostor"]
+
+func hammer_hits_to_kill() -> int:
+	return GameState.monster_kill_required(role)
+
+func receive_hammer_hit() -> bool:
+	if not is_monster_role():
+		return false
+	var required := hammer_hits_to_kill()
+	if required <= 0:
+		return false
+	weapon_hits += 1
+	if sprite != null:
+		sprite.modulate = Color(1.0, 0.58, 0.52, 1.0)
+		var flash := create_tween()
+		flash.tween_property(sprite, "modulate", Color.WHITE, 0.16)
+	if weapon_hits >= required:
+		GameState.record_monster_kill(role)
+		queue_free()
+		return true
+	return false
 
 func setup(p_map: Node2D, p_player: Node2D) -> void:
 	map = p_map

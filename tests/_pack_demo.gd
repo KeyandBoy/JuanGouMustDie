@@ -1,8 +1,8 @@
 extends Node2D
 
-## 第二批怪物（grotesque 20 变体）预览：5 列 × 4 行，4 帧循环。
+## 第二批怪物（grotesque 11 变体）预览：4 列 × 3 行，4 帧循环。
 
-const COUNT := 20
+const COUNT := 11
 
 var sprites: Array[Sprite2D] = []
 var t := 0.0
@@ -10,13 +10,13 @@ var t := 0.0
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.08, 0.09, 0.12))
 	var vs := get_viewport().get_visible_rect().size
-	var cols := 5
-	var rows := 4
+	var cols := 4
+	var rows := 3
 	var cell := Vector2(vs.x / float(cols), vs.y / float(rows))
 	var font := UiTheme.font()
 	for i in COUNT:
 		var idx := i + 1
-		var tex: Texture2D = load("res://art/sprites/monsters/pack_%02d_walk_front.png" % idx)
+		var tex: Texture2D = load("res://art/sprites/monsters/grotesque_%02d_walk_front.png" % idx)
 		if tex == null:
 			continue
 		var s := Sprite2D.new()
@@ -32,7 +32,7 @@ func _ready() -> void:
 		sprites.append(s)
 
 		var l := Label.new()
-		l.text = "pack_%02d" % idx
+		l.text = "grotesque_%02d" % idx
 		l.position = Vector2(cell.x * (i % cols) + 10.0, cell.y * (i / cols) + 4.0)
 		l.add_theme_font_override("font", font)
 		l.add_theme_font_size_override("font_size", 14)

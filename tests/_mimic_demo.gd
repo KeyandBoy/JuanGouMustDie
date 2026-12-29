@@ -1,8 +1,8 @@
 extends Node2D
 
-## 宝箱怪（Mimic）预览：4 个变体，4 帧呼吸循环。
+## 宝箱怪（Mimic）预览：当前 1 个变体，4 帧呼吸循环。
 
-const COUNT := 4
+const COUNT := 1
 
 var sprites: Array[Sprite2D] = []
 var t := 0.0

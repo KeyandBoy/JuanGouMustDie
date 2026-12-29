@@ -298,6 +298,21 @@ func _ready() -> void:
 	_check(GameState.ability("notes") == 1, "set_ability stores", failures)
 	_check(not GameState.exam_hint, "exam hint locked by default", failures)
 	_check(not GameState.get_item_def("intel").is_empty(), "intel item defined", failures)
+	_check(GameState.get_item_def("judge_hammer").get("kind", "") == "active", "judge hammer is an active skill", failures)
+	_check(GameState.monster_kill_required("slime") == 1 and GameState.monster_kill_required("zombie") == 2 and GameState.monster_kill_required("impostor") == 3 and GameState.monster_kill_required("minotaur") == 4, "judge hammer monster hit tiers", failures)
+	var old_kills := GameState.monsters_killed_run
+	var old_bad_unlock: Variant = GameState.story_flags.get("bad_ending_unlocked", null)
+	GameState.monsters_killed_run = 0
+	GameState.story_flags.erase("bad_ending_unlocked")
+	var bad_unlock_fired := false
+	for _i in GameState.MONSTER_KILLS_FOR_BAD_ENDING:
+		bad_unlock_fired = GameState.record_monster_kill("slime")
+	_check(GameState.bad_ending_unlocked() and bad_unlock_fired, "monster kill threshold unlocks bad ending", failures)
+	GameState.monsters_killed_run = old_kills
+	if old_bad_unlock == null:
+		GameState.story_flags.erase("bad_ending_unlocked")
+	else:
+		GameState.story_flags["bad_ending_unlocked"] = old_bad_unlock
 	GameState.intel_reveal_timer = 5.0
 	_check(GameState.intel_reveal_timer > 0.0, "intel reveal timer settable", failures)
 	GameState.intel_reveal_timer = 0.0
@@ -1118,6 +1133,76 @@ func _ready() -> void:
 
 	GameState.run_state = GameState.RunState.EXPLORING
 	GameState.inventory.clear()
+	GameState.story_flags.erase("judge_hammer_dropped_run")
+	var practice_before_pyramid_test := GameState.practice_mode
+	GameState.practice_mode = false
+	var pickups_before_pyramid_test: Array = get_tree().get_nodes_in_group("pickups").duplicate()
+	var hammer_items_before := 0
+	for pickup_before in pickups_before_pyramid_test:
+		if pickup_before.item_id == "judge_hammer":
+			hammer_items_before += 1
+	var pyramid_probe = load("res://scripts/pyramid_head.gd").new()
+	inst.add_child(pyramid_probe)
+	pyramid_probe.setup(inst.map, inst.player, 30.0)
+	var pyramid_defeats: Array[Vector2] = []
+	pyramid_probe.defeated.connect(func(pos: Vector2) -> void:
+		pyramid_defeats.append(pos)
+		inst.on_pyramid_head_defeated(pos)
+	)
+	pyramid_probe.global_position = Vector2(8000.0, 8000.0)
+	pyramid_probe.defeat()
+	await get_tree().process_frame
+	var hammer_items_after := 0
+	for pickup_after in get_tree().get_nodes_in_group("pickups"):
+		if pickup_after.item_id == "judge_hammer":
+			hammer_items_after += 1
+	if GameState.inventory_find("judge_hammer") >= 0:
+		hammer_items_after += 1
+	_check(not GameState.practice_mode, "pyramid head drop test runs outside practice mode", failures)
+	_check(bool(GameState.story_flags.get("judge_hammer_dropped_run", false)),
+		"pyramid head defeat marks the guaranteed drop as created", failures)
+	_check(hammer_items_after == hammer_items_before + 1,
+		"pyramid head defeat drops the active hammer (%d -> %d)" % [hammer_items_before, hammer_items_after], failures)
+	_check(pyramid_defeats.size() == 1, "pyramid head emits defeat once", failures)
+	inst.on_pyramid_head_defeated(inst.player.position + Vector2(56.0, 0.0))
+	await get_tree().process_frame
+	var hammer_items_after_duplicate := 0
+	for pickup_after in get_tree().get_nodes_in_group("pickups"):
+		if pickup_after.item_id == "judge_hammer":
+			hammer_items_after_duplicate += 1
+	if GameState.inventory_find("judge_hammer") >= 0:
+		hammer_items_after_duplicate += 1
+	_check(hammer_items_after_duplicate == hammer_items_after, "pyramid head artifact drops once per run", failures)
+	for pickup in get_tree().get_nodes_in_group("pickups"):
+		if not pickups_before_pyramid_test.has(pickup):
+			pickup.queue_free()
+	await get_tree().process_frame
+	GameState.practice_mode = practice_before_pyramid_test
+	GameState.inventory.clear()
+	GameState.add_item("judge_hammer")
+	GameState.judge_hammer_cooldown = 0.0
+	var hammer_mon = inst.student_scene.new()
+	hammer_mon.set_role("zombie")
+	hammer_mon.collision_layer = 0
+	hammer_mon.collision_mask = 0
+	hammer_mon.position = inst.player.position + Vector2(28.0, 0.0)
+	inst.add_child(hammer_mon)
+	hammer_mon.setup(inst.map, inst.player)
+	var kills_before_hammer: int = GameState.monsters_killed_run
+	inst._use_item(0)
+	_check(hammer_mon.weapon_hits == 1 and not hammer_mon.is_queued_for_deletion(), "hammer: first hit damages a zombie without consuming the item", failures)
+	_check(GameState.judge_hammer_cooldown > 0.0 and not GameState.inventory.is_empty(), "hammer: cooldown starts and item remains carried", failures)
+	GameState.judge_hammer_cooldown = 0.0
+	inst._use_item(0)
+	_check(hammer_mon.is_queued_for_deletion() and GameState.monsters_killed_run == kills_before_hammer + 1, "hammer: second hit kills zombie and increments run counter", failures)
+	GameState.judge_hammer_cooldown = 3.4
+	inst.hud._refresh_inventory()
+	inst.hud._process(0.0)
+	_check(not inst.hud._hammer_cooldown_overlays.is_empty() and inst.hud._hammer_cooldown_overlays[0].visible, "hammer: cooldown overlay appears over carried icon", failures)
+	GameState.judge_hammer_cooldown = 0.0
+	inst.hud._process(0.0)
+	_check(not inst.hud._hammer_cooldown_overlays[0].visible, "hammer: cooldown overlay clears when ready", failures)
+	GameState.inventory.clear()
 	GameState.add_item("stink")
 	inst._use_item(0)
 	_check(GameState.inventory.is_empty() and inst.stink_cloud_timer > 0.0, "items: stink usable without a tyrant nearby", failures)
@@ -1193,7 +1278,33 @@ func _ready() -> void:
 		player_probe.free()
 	else:
 		_check(false, "player: script loads", failures)
-	_check(ResourceLoader.exists("res://art/portraits/player_gpt_v2.png"), "player: new dialogue portrait exists", failures)
+	_check(ResourceLoader.exists("res://art/portraits/player_gpt_v3.png"), "player: new dialogue portrait exists", failures)
+	for path in [
+		"res://art/sprites/npc/juan_walk_front.png",
+		"res://art/sprites/npc/student_walk_front.png",
+		"res://art/sprites/npc/teacher_walk_front.png",
+		"res://art/sprites/npc/guard_walk_front.png",
+		"res://art/sprites/monsters/grotesque_11_walk_front.png",
+		"res://art/sprites/monsters/impostor_04_walk_front.png",
+		"res://art/sprites/pyramid_head/pyramid_head_walk_front.png",
+		"res://art/ui/icons/judge_hammer.png",
+	]:
+		_check(ResourceLoader.exists(path), "new model resource exists: %s" % path, failures)
+	var imported_student_script = load("res://scripts/student.gd")
+	_check(int(imported_student_script.ROLE_FRAMES.get("juan", 0)) == 4
+		and int(imported_student_script.ROLE_FRAMES.get("impostor", 0)) == 4,
+		"imported NPC and monster strips use four-frame animation", failures)
+	var imported_strips_ok := true
+	for role_idx in range(1, imported_student_script.MONSTER_PACK_COUNT + 1):
+		imported_strips_ok = imported_strips_ok and ResourceLoader.exists(
+			"res://art/sprites/monsters/grotesque_%02d_walk_front.png" % role_idx)
+	for role_idx in range(1, imported_student_script.SLIME_COUNT + 1):
+		imported_strips_ok = imported_strips_ok and ResourceLoader.exists(
+			"res://art/sprites/monsters/slime_%02d_walk_front.png" % role_idx)
+	for role_idx in range(1, 5):
+		imported_strips_ok = imported_strips_ok and ResourceLoader.exists(
+			"res://art/sprites/monsters/impostor_%02d_walk_front.png" % role_idx)
+	_check(imported_strips_ok, "all imported monster variants have runtime strips", failures)
 	_check(ResourceLoader.exists("res://art/cutscene/player_rewatch.png") and ResourceLoader.exists("res://art/cutscene/player_running.png") and ResourceLoader.exists("res://art/cutscene/player_moonlight.png"), "player: new intro illustrations exist", failures)
 
 	var asc_a := Vector2.ZERO

@@ -1,8 +1,8 @@
 extends Node2D
 
-## 第三批怪物（史莱姆 15 变体）预览：5 列 × 3 行，4 帧循环。
+## 第三批怪物（史莱姆 5 变体）预览：5 色各 1 种，4 帧循环。
 
-const COUNT := 15
+const COUNT := 5
 
 var sprites: Array[Sprite2D] = []
 var t := 0.0
@@ -11,7 +11,7 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.08, 0.09, 0.12))
 	var vs := get_viewport().get_visible_rect().size
 	var cols := 5
-	var rows := 3
+	var rows := 1
 	var cell := Vector2(vs.x / float(cols), vs.y / float(rows))
 	var font := UiTheme.font()
 	var names := ["Human", "Mix", "Monster"]

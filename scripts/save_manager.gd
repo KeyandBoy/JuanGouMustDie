@@ -208,6 +208,8 @@ func _collect() -> Dictionary:
 		"explored_rooms": GameState.explored_rooms,
 		"intel_found": GameState.intel_found,
 		"story_flags": GameState.story_flags,
+		"monsters_killed_run": GameState.monsters_killed_run,
+		"judge_hammer_cooldown": GameState.judge_hammer_cooldown,
 		"play_time": GameState.play_time,
 	}
 
@@ -311,6 +313,8 @@ func _apply(d: Dictionary) -> bool:
 	GameState.game_cleared = bool(d.get("game_cleared", false))
 	GameState.explored_rooms = int(d.get("explored_rooms", 0))
 	GameState.intel_found = int(d.get("intel_found", 0))
+	GameState.monsters_killed_run = maxi(0, int(d.get("monsters_killed_run", 0)))
+	GameState.judge_hammer_cooldown = maxf(0.0, float(d.get("judge_hammer_cooldown", 0.0)))
 	GameState.inventory.clear()
 	var raw_inv = d.get("inventory", [])
 	if raw_inv is Array:

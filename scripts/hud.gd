@@ -65,6 +65,7 @@ var _sanity_vignette: TextureRect
 var _fly_layer: Control
 var _slot_panels: Array[PanelContainer] = []
 var _slot_items: Array[String] = []
+var _hammer_cooldown_overlays: Array[Control] = []
 var _fly_count := 0
 const NUM_POOL_SIZE := 18
 const SANITY_WARN := 35.0
@@ -770,6 +771,7 @@ func _refresh_inventory() -> void:
 		c.queue_free()
 	_slot_panels.clear()
 	_slot_items.clear()
+	_hammer_cooldown_overlays.clear()
 	var cap := GameState.item_capacity()
 	var head := VBoxContainer.new()
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -884,6 +886,23 @@ func _refresh_inventory() -> void:
 				slot_style.border_color = rarity_color
 			var count := GameState.inventory_item_count(i)
 			count_lbl.text = "×%d" % count if count > 1 else ""
+			if item_id == "judge_hammer":
+				var cooldown_overlay := ColorRect.new()
+				cooldown_overlay.color = Color(0.015, 0.02, 0.02, 0.68)
+				cooldown_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+				cooldown_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cooldown_overlay.visible = GameState.judge_hammer_cooldown > 0.0
+				slot.add_child(cooldown_overlay)
+				var cooldown_label := Label.new()
+				cooldown_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+				cooldown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				cooldown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				cooldown_label.add_theme_font_size_override("font_size", 17)
+				cooldown_label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.78))
+				cooldown_label.text = str(ceili(GameState.judge_hammer_cooldown))
+				cooldown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cooldown_overlay.add_child(cooldown_label)
+				_hammer_cooldown_overlays.append(cooldown_overlay)
 		else:
 			var empty_mark := Label.new()
 			empty_mark.text = "+"
@@ -1178,6 +1197,14 @@ func _ignore_mouse_recursive(node: Node) -> void:
 
 func _process(delta: float) -> void:
 	phase_label.text = GameState.get_phase_label()
+	for overlay in _hammer_cooldown_overlays:
+		if not is_instance_valid(overlay):
+			continue
+		var cooling := GameState.judge_hammer_cooldown > 0.0
+		overlay.visible = cooling
+		var cooldown_label := overlay.get_child(0) as Label
+		if cooling and cooldown_label.text != str(ceili(GameState.judge_hammer_cooldown)):
+			cooldown_label.text = str(ceili(GameState.judge_hammer_cooldown))
 	_sync_effects()
 	_sync_tooltip(delta)
 	if dev_label != null:
