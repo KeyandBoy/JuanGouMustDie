@@ -887,6 +887,13 @@ func _refresh_inventory() -> void:
 			var count := GameState.inventory_item_count(i)
 			count_lbl.text = "×%d" % count if count > 1 else ""
 			if item_id == "judge_hammer":
+				var stage_label := Label.new()
+				stage_label.text = ["短", "中", "长"][GameState.judge_hammer_stage()]
+				stage_label.position = Vector2(3.0, 1.0)
+				stage_label.add_theme_font_size_override("font_size", 11)
+				stage_label.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+				stage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot.add_child(stage_label)
 				var cooldown_overlay := ColorRect.new()
 				cooldown_overlay.color = Color(0.015, 0.02, 0.02, 0.68)
 				cooldown_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -918,6 +925,11 @@ func _refresh_inventory() -> void:
 			var rar := GameState.item_rarity(_slot_items[i])
 			var rdef: Dictionary = GameState.rarity_def(rar)
 			tip_text = "[%s] %s\n%s" % [String(rdef.get("name", "普通")), String(d_tip.get("name", _slot_items[i])), String(d_tip.get("desc", ""))]
+			if _slot_items[i] == "judge_hammer":
+				tip_text += "\n当前%s：距离 %.0f，冷却 %.0f 秒；击杀 %d / %d 升中形态，%d 杀升长形态并触发坏结局。" % [
+					GameState.judge_hammer_stage_name(), GameState.judge_hammer_range(),
+					GameState.judge_hammer_cooldown_for_stage(), GameState.JUDGE_HAMMER_STAGE_KILLS[0],
+					GameState.MONSTER_KILLS_FOR_BAD_ENDING, GameState.MONSTER_KILLS_FOR_BAD_ENDING]
 		else:
 			tip_text = "空格\n使用道具后自动填入"
 		bind_tooltip(slot, func() -> String: return tip_text)

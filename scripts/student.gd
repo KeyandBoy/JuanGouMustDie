@@ -267,7 +267,7 @@ func is_monster_role() -> bool:
 	return role in ["skeleton", "zombie", "puppet", "minotaur", "grotesque", "slime", "mimic", "impostor"]
 
 func hammer_hits_to_kill() -> int:
-	return GameState.monster_kill_required(role)
+	return GameState.judge_hammer_hits_required(role)
 
 func receive_hammer_hit() -> bool:
 	if not is_monster_role():

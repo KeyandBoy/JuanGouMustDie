@@ -305,12 +305,26 @@ func _ready() -> void:
 	_check(GameState.monster_kill_required("slime") == 1 and GameState.monster_kill_required("zombie") == 2 and GameState.monster_kill_required("impostor") == 3 and GameState.monster_kill_required("minotaur") == 4, "judge hammer monster hit tiers", failures)
 	var old_kills := GameState.monsters_killed_run
 	var old_bad_unlock: Variant = GameState.story_flags.get("bad_ending_unlocked", null)
+	GameState.monsters_killed_run = 11
+	_check(GameState.judge_hammer_stage() == 0 and GameState.judge_hammer_range() == 84.0 and
+		GameState.judge_hammer_hits_required("minotaur") == 4, "judge hammer short form stats", failures)
+	GameState.monsters_killed_run = 12
+	_check(GameState.judge_hammer_stage() == 1 and GameState.judge_hammer_range() == 104.0 and
+		GameState.judge_hammer_cooldown_for_stage() == 14.0 and
+		GameState.judge_hammer_hits_required("minotaur") == 3, "judge hammer grows to mid form at 12 kills", failures)
+	GameState.monsters_killed_run = 29
+	_check(GameState.judge_hammer_stage() == 1, "judge hammer remains mid form until 30 kills", failures)
+	GameState.monsters_killed_run = 30
+	_check(GameState.judge_hammer_stage() == 2 and GameState.judge_hammer_range() == 124.0 and
+		GameState.judge_hammer_cooldown_for_stage() == 16.0 and
+		GameState.judge_hammer_hits_required("minotaur") == 2, "judge hammer long form stats at 30 kills", failures)
 	GameState.monsters_killed_run = 0
 	GameState.story_flags.erase("bad_ending_unlocked")
 	var bad_unlock_fired := false
 	for _i in GameState.MONSTER_KILLS_FOR_BAD_ENDING:
 		bad_unlock_fired = GameState.record_monster_kill("slime")
-	_check(GameState.bad_ending_unlocked() and bad_unlock_fired, "monster kill threshold unlocks bad ending", failures)
+	_check(GameState.bad_ending_unlocked() and bad_unlock_fired and GameState.judge_hammer_stage() == 2,
+		"30 kills unlock bad ending and reach long hammer form", failures)
 	GameState.monsters_killed_run = old_kills
 	if old_bad_unlock == null:
 		GameState.story_flags.erase("bad_ending_unlocked")

@@ -2944,7 +2944,7 @@ func _use_judge_hammer(_index: int) -> void:
 		hud.toast("断罪钉锤还在冷却：%.1f 秒" % GameState.judge_hammer_cooldown)
 		return
 	var target: Node2D = null
-	var nearest := 84.0
+	var nearest: float = GameState.judge_hammer_range()
 	for enemy in get_tree().get_nodes_in_group("students"):
 		if not is_instance_valid(enemy) or not enemy.has_method("is_monster_role") or not enemy.is_monster_role():
 			continue
@@ -2956,17 +2956,23 @@ func _use_judge_hammer(_index: int) -> void:
 	if target == null:
 		hud.toast("附近没有能被断罪钉锤击中的怪物")
 		return
-	GameState.judge_hammer_cooldown = GameState.JUDGE_HAMMER_COOLDOWN
+	GameState.judge_hammer_cooldown = GameState.judge_hammer_cooldown_for_stage()
 	item_fx.burst("judge_hammer", player.position, target.position)
 	Fx.shake(self, 1)
 	var killed: bool = bool(target.receive_hammer_hit())
 	if killed:
-		if GameState.monsters_killed_run >= GameState.MONSTER_KILLS_FOR_BAD_ENDING:
-			if GameState.monsters_killed_run == GameState.MONSTER_KILLS_FOR_BAD_ENDING:
-				SaveManager.save_run()
-			hud.toast("怪物已击杀 · 坏结局解锁")
+		var new_stage := GameState.judge_hammer_stage()
+		hud._refresh_inventory()
+		if GameState.monsters_killed_run == GameState.MONSTER_KILLS_FOR_BAD_ENDING:
+			SaveManager.save_run()
+			hud.toast("断罪钉锤成长为长形态 · 坏结局触发")
+			_show_bad_ending_recap()
+		elif new_stage == 1 and GameState.monsters_killed_run == GameState.JUDGE_HAMMER_STAGE_KILLS[0]:
+			hud.toast("断罪钉锤成长为中形态 · 攻击距离、伤害提升")
 		else:
-			hud.toast("怪物已击杀（本局 %d / %d）" % [GameState.monsters_killed_run, GameState.MONSTER_KILLS_FOR_BAD_ENDING])
+			hud.toast("怪物已击杀（钉锤%s · 本局 %d / %d）" % [
+				GameState.judge_hammer_stage_name(), GameState.monsters_killed_run,
+				GameState.MONSTER_KILLS_FOR_BAD_ENDING])
 	else:
 		hud.toast("断罪钉锤命中（%d / %d）" % [target.weapon_hits, target.hammer_hits_to_kill()])
 

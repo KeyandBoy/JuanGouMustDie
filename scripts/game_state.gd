@@ -67,7 +67,9 @@ const ITEM_RARITY := {
 	"judge_hammer": "legendary", "mutation_stabilizer": "legendary",
 }
 const MONSTER_KILLS_FOR_BAD_ENDING := 30
-const JUDGE_HAMMER_COOLDOWN := 12.0
+const JUDGE_HAMMER_STAGE_KILLS := [12, 30]
+const JUDGE_HAMMER_RANGE := [84.0, 104.0, 124.0]
+const JUDGE_HAMMER_STAGE_COOLDOWN := [12.0, 14.0, 16.0]
 const STAR_BASE := 45.0
 const STAR_PER_GOAL := 15.0
 const MAX_STARS_PER_LEVEL := 3
@@ -756,6 +758,25 @@ func monster_kill_required(role_name: String) -> int:
 		"minotaur":
 			return 4
 	return 0
+
+func judge_hammer_stage() -> int:
+	if monsters_killed_run >= JUDGE_HAMMER_STAGE_KILLS[1]:
+		return 2
+	if monsters_killed_run >= JUDGE_HAMMER_STAGE_KILLS[0]:
+		return 1
+	return 0
+
+func judge_hammer_stage_name() -> String:
+	return ["短形态", "中形态", "长形态"][judge_hammer_stage()]
+
+func judge_hammer_range() -> float:
+	return JUDGE_HAMMER_RANGE[judge_hammer_stage()]
+
+func judge_hammer_cooldown_for_stage() -> float:
+	return JUDGE_HAMMER_STAGE_COOLDOWN[judge_hammer_stage()]
+
+func judge_hammer_hits_required(role_name: String) -> int:
+	return maxi(1, monster_kill_required(role_name) - judge_hammer_stage())
 
 func record_monster_kill(_role_name: String) -> bool:
 	if practice_mode:
